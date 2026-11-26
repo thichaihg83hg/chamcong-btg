@@ -277,9 +277,9 @@ dialog.rong{max-width:860px}
   <nav class="tabs" role="tablist">
     <button type="button" data-tab="cong" class="dang-chon">Chấm công ngày</button>
     <button type="button" data-tab="gio">Làm thêm giờ</button>
-    <button type="button" data-tab="ct">Công tác phí</button>
+    <button type="button" data-tab="ct" data-toan-quyen>Công tác phí</button>
     <button type="button" data-tab="nghi">Nghỉ phép</button>
-    <button type="button" data-tab="lich">Lịch công tác</button>
+    <button type="button" data-tab="lich" data-toan-quyen>Lịch công tác</button>
     <button type="button" data-tab="le">Ngày lễ, nghỉ bù</button>
     <button type="button" data-tab="canbo" data-quan-tri>Cán bộ</button>
     <button type="button" data-tab="caidat" data-quan-tri>Cài đặt</button>
@@ -1234,6 +1234,9 @@ const S = {
   ctpSanSang: true,
 };
 const laQuanTri = () => S.vaiTro === 'quan_tri';
+const laToanQuyen = () => S.vaiTro === 'quan_tri' || S.vaiTro === 'cham_cong';
+const laPhong = () => S.vaiTro === 'phong';
+const TEN_VAI_TRO = { quan_tri: 'Quản trị', cham_cong: 'Kế toán, chấm công toàn Ban', phong: 'Lãnh đạo phòng' };
 
 function thongBao(msg, loi = false) {
   const t = $('toast');
@@ -1288,8 +1291,10 @@ async function vaoUngDung(user) {
   S.vaiTro = data.vai_tro;
   S.hoTen = data.ho_ten || user.email;
   $('tenNguoiDung').textContent = S.hoTen;
-  $('vaiTroNguoiDung').textContent = laQuanTri() ? 'Quản trị' : 'Người chấm công';
+  S.phamVi = data.pham_vi || [];
+  $('vaiTroNguoiDung').textContent = laPhong() ? 'Chấm công: ' + (S.phamVi.map(tenNganDonVi).join(', ') || 'chưa giao phòng') : (TEN_VAI_TRO[S.vaiTro] || '');
   document.querySelectorAll('[data-quan-tri]').forEach(b => b.hidden = !laQuanTri());
+  document.querySelectorAll('[data-toan-quyen]').forEach(b => b.hidden = !laToanQuyen());
   $('manDangNhap').hidden = true;
   $('ungDung').hidden = false;
   veBangKyHieu();
@@ -2160,18 +2165,20 @@ async function moTabNghi() {
 
 function veNghi() {
   const nam = S.ng.nam;
-  const TAB = [['don', 'Đơn nghỉ'], ['tong', 'Tổng hợp ngày nghỉ'], ['dauky', 'Số liệu phép đầu kỳ']];
+  const TAB = [['don', 'Đơn nghỉ'], ['tong', 'Tổng hợp ngày nghỉ'], ...(laToanQuyen() ? [['dauky', 'Số liệu phép đầu kỳ']] : [])];
+  if (!TAB.some(t => t[0] === S.ng.tab)) S.ng.tab = 'don';
   let h = `<div class="the"><div class="dong-dau"><div>
       <h2>Nghỉ phép, nghỉ việc riêng và các chế độ nghỉ năm ${nam}</h2>
       <p class="mo-ta">Tạo đơn ở đây thì đơn được lưu, tải về bản Word và tự điền ký hiệu vào bảng chấm công các ngày làm việc trong khoảng nghỉ. Phép năm tính 12 ngày, cứ đủ 5 năm công tác cộng thêm 1 ngày; phép năm trước còn lại được dùng đến hết quý I.</p>
+      <p class="chu-nho">Anh em tự tạo đơn tại trang công khai: <a href="${esc(new URL('dangkynghi.html', location.href.split('#')[0]).href)}" target="_blank" rel="noopener">${esc(new URL('dangkynghi.html', location.href.split('#')[0]).href)}</a></p>
     </div><div class="hang-nut" style="margin:0">
       <label class="chu-nho" for="ngNam">Năm</label><select id="ngNam" class="o-chon-nho">${[nam - 1, nam, nam + 1].map(y => `<option${y === nam ? ' selected' : ''}>${y}</option>`).join('')}</select>
-      <button type="button" class="nut chinh" id="nutTaoDon">Tạo đơn nghỉ</button></div></div>
+      ${laToanQuyen() ? '<button type="button" class="nut chinh" id="nutTaoDon">Tạo đơn nghỉ</button>' : `<a class="nut phu" href="dangkynghi.html" target="_blank" rel="noopener">Mở trang Đăng ký nghỉ phép</a>`}</div></div>
     <div class="tab-con">${TAB.map(([k, n]) => `<button type="button" data-ngtab="${k}" class="${S.ng.tab === k ? 'dang-chon' : ''}">${n}</button>`).join('')}</div></div>
     <div id="ngThan"></div>`;
   $('vungNghi').innerHTML = h;
   $('ngNam').addEventListener('change', e => { S.ng.nam = +e.target.value; moTabNghi(); });
-  $('nutTaoDon').addEventListener('click', () => suaDon(null));
+  $('nutTaoDon')?.addEventListener('click', () => suaDon(null));
   $('vungNghi').querySelectorAll('[data-ngtab]').forEach(b => b.addEventListener('click', () => { S.ng.tab = b.dataset.ngtab; veNghi(); }));
   ({ don: veDsDon, tong: veTongNghi, dauky: veDauKy })[S.ng.tab]();
 }
@@ -2185,10 +2192,10 @@ function veDsDon() {
   else h += `<div class="cuon-ngang"><table class="bang"><thead><tr><th>TT</th><th>Họ và tên</th><th>Loại</th><th>Thời gian</th><th class="so">Số ngày</th><th>Lý do</th><th>Ngày viết</th><th></th></tr></thead><tbody>
     ${ds.map((d, i) => { const cb = ten(d.can_bo_id) || { ho_ten: '(đã xóa)' }; const l = LOAI_DON[d.loai] || {};
       return `<tr><td class="so">${i + 1}</td><td><b>${esc(cb.ho_ten)}</b><div class="chu-nho">${esc(tenNganDonVi(cb.don_vi))}</div></td>
-      <td><span class="kh-the">${esc(l.kh || '')}</span> ${esc(l.ten || d.loai)}</td>
+      <td><span class="kh-the">${esc(l.kh || '')}</span> ${esc(l.ten || d.loai)}${d.nguon === 'tu_tao' ? '<div class="chu-nho" title="Cán bộ tự tạo trên trang Đăng ký nghỉ phép">Tự tạo trên trang đăng ký</div>' : ''}</td>
       <td>${d.tu_ngay === d.den_ngay ? ngayVN(d.tu_ngay) : `${ngayVN(d.tu_ngay)} – ${ngayVN(d.den_ngay)}`}</td>
       <td class="so">${dinhDangSo(+d.so_ngay) || 0}</td><td>${esc(d.ly_do || '')}</td><td>${ngayVN(d.ngay_viet)}</td>
-      <td><div class="hang-nut" style="margin:0;flex-wrap:nowrap"><button type="button" class="nut phu nho" data-word="${d.id}">Word</button><button type="button" class="nut phu nho" data-sua-don="${d.id}">Sửa</button><button type="button" class="nut xoa nho" data-xoa-don="${d.id}">Xóa</button></div></td></tr>`; }).join('')}
+      <td><div class="hang-nut" style="margin:0;flex-wrap:nowrap"><button type="button" class="nut phu nho" data-word="${d.id}">Word</button>${laToanQuyen() ? `<button type="button" class="nut phu nho" data-sua-don="${d.id}">Sửa</button><button type="button" class="nut xoa nho" data-xoa-don="${d.id}">Xóa</button>` : ''}</div></td></tr>`; }).join('')}
     </tbody></table></div>`;
   h += '</div>';
   $('ngThan').innerHTML = h;
@@ -2726,6 +2733,11 @@ function veNgayLe() {
   });
   h += '</tbody></table></div>';
   $('vungLe').innerHTML = h;
+  if (!laToanQuyen()) {
+    $('vungLe').querySelector('.luoi-form')?.remove();
+    $('vungLe').querySelectorAll('[data-xoa-le]').forEach(b => b.remove());
+    return;
+  }
 
   $('nutThemLe').addEventListener('click', async () => {
     const tu = $('leTu').value, den = $('leDen').value || tu, ten = $('leTen').value.trim(), loai = $('leLoai').value;
@@ -2949,19 +2961,20 @@ async function veCaiDat() {
   });
   h += `<button type="button" class="nut chinh" id="nutLuuCaiDat">Lưu cài đặt</button></div>
     <div class="the"><h2>Tài khoản được dùng phần mềm</h2>
-    <p class="mo-ta">Bước 1: tạo tài khoản ở Supabase, mục Authentication &gt; Users &gt; Add user (tích Auto Confirm). Bước 2: thêm đúng email đó vào đây. Tài khoản không có trong danh sách này không xem được dữ liệu chấm công.</p>`;
+    <p class="mo-ta">Bước 1: tạo tài khoản ở Supabase, mục Authentication &gt; Users &gt; Add user (tích Auto Confirm). Bước 2: thêm đúng email đó vào đây và chọn vai trò. Lãnh đạo phòng chỉ xem, chấm công và xuất Excel cho các phòng được giao. Muốn đổi vai trò hoặc phòng của một người thì nhập lại đúng email đó.</p>`;
   if (error) h += `<p class="loi">Không tải được: ${esc(error.message)}</p>`;
-  h += '<table class="bang"><thead><tr><th>Email</th><th>Họ tên</th><th>Vai trò</th><th></th></tr></thead><tbody>';
+  h += '<div class="cuon-ngang"><table class="bang"><thead><tr><th>Email</th><th>Họ tên</th><th>Vai trò</th><th></th></tr></thead><tbody>';
   (nd || []).forEach(u => {
     const minh = u.email.toLowerCase() === S.email.toLowerCase();
-    h += `<tr><td>${esc(u.email)}</td><td>${esc(u.ho_ten || '')}</td><td>${u.vai_tro === 'quan_tri' ? 'Quản trị' : 'Chấm công'}</td>
+    h += `<tr><td>${esc(u.email)}</td><td>${esc(u.ho_ten || '')}</td><td>${esc(TEN_VAI_TRO[u.vai_tro] || u.vai_tro)}${u.vai_tro === 'phong' ? `<div class="chu-nho">${esc((u.pham_vi || []).map(tenNganDonVi).join(', ') || 'Chưa giao phòng')}</div>` : ''}</td>
       <td>${minh ? '<span class="chu-nho">Bạn</span>' : `<button type="button" class="nut xoa nho" data-xoa-nd="${esc(u.email)}">Gỡ quyền</button>`}</td></tr>`;
   });
-  h += `</tbody></table>
+  h += `</tbody></table></div>
     <div class="luoi-form" style="margin-top:14px">
       <div class="truong rong-2"><label for="ndEmail">Email</label><input id="ndEmail" type="email"></div>
       <div class="truong"><label for="ndTen">Họ tên</label><input id="ndTen" type="text"></div>
-      <div class="truong"><label for="ndVaiTro">Vai trò</label><select id="ndVaiTro"><option value="cham_cong">Chấm công</option><option value="quan_tri">Quản trị</option></select></div>
+      <div class="truong"><label for="ndVaiTro">Vai trò</label><select id="ndVaiTro"><option value="phong">Lãnh đạo phòng</option><option value="cham_cong">Kế toán, chấm công toàn Ban</option><option value="quan_tri">Quản trị</option></select></div>
+      <div class="truong o-rong" id="ndPhamVi"><label>Được chấm công cho (chọn một hoặc nhiều)</label><div class="hang-nut" style="margin:0">${DS_DON_VI.map(dv => `<label class="chip" style="padding:5px 12px"><input type="checkbox" value="${esc(dv)}"> ${esc(dv)}</label>`).join('')}</div></div>
       <div class="truong"><button type="button" class="nut chinh" id="nutThemND">Cấp quyền</button></div>
     </div></div></div>
     <div class="the"><h2>Mức chi công tác phí</h2>
@@ -2987,10 +3000,15 @@ async function veCaiDat() {
     await taiCaiDat();
     thongBao('Đã lưu mức chi công tác phí.');
   });
+  const capPV = () => { $('ndPhamVi').hidden = $('ndVaiTro').value !== 'phong'; };
+  $('ndVaiTro').addEventListener('change', capPV); capPV();
   $('nutThemND').addEventListener('click', async () => {
     const email = $('ndEmail').value.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) return thongBao('Email không hợp lệ.', true);
-    const {error} = await S.sb.from('cc_nguoi_dung').upsert({email, ho_ten: $('ndTen').value.trim() || null, vai_tro: $('ndVaiTro').value}, {onConflict: 'email'});
+    const vt = $('ndVaiTro').value;
+    const pv = [...$('ndPhamVi').querySelectorAll('input:checked')].map(x => x.value);
+    if (vt === 'phong' && !pv.length) return thongBao('Chọn phòng được chấm công.', true);
+    const {error} = await S.sb.from('cc_nguoi_dung').upsert({email, ho_ten: $('ndTen').value.trim() || null, vai_tro: vt, pham_vi: vt === 'phong' ? pv : null}, {onConflict: 'email'});
     if (error) return thongBao('Không cấp quyền được: ' + error.message, true);
     thongBao('Đã cấp quyền cho ' + email + '.');
     veCaiDat();
@@ -3007,7 +3025,7 @@ async function veCaiDat() {
 /* ---------- Xuất Excel ---------- */
 $('btnXuat').addEventListener('click', async () => {
   if (S.choLuu.size) await luuNgay();
-  $('xuatMoTa').textContent = `File gồm 3 trang: bảng chấm công (mẫu C01-HD), bảng chấm công làm thêm giờ (mẫu C09-HD) và tổng hợp công tác tháng ${S.thang}/${S.nam}.`;
+  $('xuatMoTa').textContent = `File gồm 3 trang: bảng chấm công (mẫu C01-HD), bảng chấm công làm thêm giờ (mẫu C09-HD) và tổng hợp công tác tháng ${S.thang}/${S.nam}${laPhong() ? ` của ${S.phamVi.join(', ')}` : ''}.`;
   const cuoiThang = iso(S.nam, S.thang, soNgayCua(S.nam, S.thang));
   const homNayIso = iso(homNay.getFullYear(), homNay.getMonth() + 1, homNay.getDate());
   $('xNgayKy').value = homNayIso < cuoiThang ? homNayIso : cuoiThang;
@@ -3021,7 +3039,8 @@ $('dlgXuat').addEventListener('close', async () => {
   if (!window.ExcelJS) return thongBao('Chưa tải được thư viện Excel. Kiểm tra mạng rồi tải lại trang.', true);
   try {
     const buf = await taoFileExcel(window.ExcelJS, {
-      nam: S.nam, thang: S.thang, canBo: S.dsHien, cc: S.cc, leMap: S.leNam, caiDat: S.caiDat,
+      nam: S.nam, thang: S.thang, canBo: S.dsHien, cc: S.cc, leMap: S.leNam,
+      caiDat: laPhong() ? { ...S.caiDat, bo_phan: S.phamVi.join(', '), nguoi_cham_cong: S.hoTen } : S.caiDat,
       ky: {ngayKy: $('xNgayKy').value, phuTrach: $('xPhuTrach').value.trim(), xacNhan: $('xXacNhan').value.trim(), thuTruong: $('xThuTruong').value.trim()},
     });
     const blob = new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
