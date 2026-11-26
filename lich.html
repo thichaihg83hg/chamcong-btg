@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFDF7">
+<title>Lịch công tác lãnh đạo Ban — Ban Tuyên giáo Tỉnh ủy Tuyên Quang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --do:#C8102E; --do-dam:#9E0B23; --vang:#F5A623; --vang-nhat:#FFF3D6; --navy:#0D1B2A;
+  --nen:#FFFDF7; --giay:#FFFFFF; --ke:#EADFC4; --mo:#5B6472; --mo2:#8A8F98;
+  --co: clamp(14px, .62vw + 8px, 22px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:'Be Vietnam Pro',system-ui,'Segoe UI',Roboto,Arial,sans-serif;font-size:var(--co);line-height:1.5;color:var(--navy);background:var(--nen)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--do);outline-offset:2px}
+
+/* Đầu trang: khối tiêu đề theo thể thức văn bản Đảng */
+.dau{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2em;padding:1.1em 2.2em .9em;background:var(--giay);border-bottom:.25em solid var(--do);position:relative}
+.dau::after{content:'';position:absolute;left:0;right:0;bottom:-.55em;height:.12em;background:var(--vang)}
+.co-quan{text-align:center;line-height:1.35}
+.co-quan .tren{font-size:.82em;letter-spacing:.02em}
+.co-quan .duoi{font-family:'Noto Serif',serif;font-weight:700;font-size:1.05em;color:var(--do)}
+.co-quan .gach{display:block;width:3.2em;height:1.5px;background:var(--navy);margin:.3em auto 0}
+.tieu-de{text-align:center}
+.tieu-de h1{margin:0;font-family:'Noto Serif',serif;font-size:1.65em;line-height:1.2;color:var(--do);letter-spacing:.01em}
+.tieu-de p{margin:.25em 0 0;color:var(--mo);font-style:italic}
+.dong-ho{text-align:right;line-height:1.15;min-width:7.5em}
+.dong-ho b{display:block;font-size:2.1em;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.dong-ho span{color:var(--mo);font-size:.85em}
+
+/* Dải ngày */
+.dai{display:flex;align-items:stretch;gap:.6em;padding:1.3em 2.2em .2em;flex-wrap:wrap}
+.nut-tuan{border:1px solid var(--ke);background:var(--giay);border-radius:.6em;padding:0 .8em;color:var(--mo);font-size:.85em}
+.nut-tuan:hover:not(:disabled){border-color:var(--do);color:var(--do)}
+.nut-tuan:disabled{opacity:.35;cursor:default}
+.ngay{flex:1 1 0;min-width:6.4em;display:flex;align-items:baseline;gap:.5em;justify-content:center;border:1px solid var(--ke);background:var(--giay);border-radius:.6em;padding:.55em .8em;transition:background .15s,border-color .15s}
+.ngay .thu{font-weight:600}
+.ngay .so{font-variant-numeric:tabular-nums;color:var(--mo)}
+.ngay:hover{border-color:var(--vang)}
+.ngay.chon{border-color:var(--navy);box-shadow:inset 0 -.2em 0 var(--navy)}
+.ngay.hom-nay{background:var(--do);border-color:var(--do);color:#fff}
+.ngay.hom-nay .so{color:#FFE2A6}
+.ngay.hom-nay.chon{box-shadow:inset 0 -.22em 0 var(--vang)}
+
+/* Ngày đang xem */
+.ngay-xem{display:flex;align-items:center;gap:.8em;padding:1em 2.2em .3em}
+.ngay-xem .so-to{font-family:'Noto Serif',serif;font-weight:700;font-size:3.1em;line-height:1;color:var(--do)}
+.ngay-xem .chu b{display:block;font-size:1.15em}
+.ngay-xem .chu span{color:var(--mo)}
+.ngay-xem .the-hn{margin-left:.4em;background:var(--vang-nhat);color:#8A5A00;border:1px solid #F1D79B;border-radius:1em;padding:.1em .7em;font-size:.8em;font-weight:600}
+
+/* Thẻ lãnh đạo */
+.luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22em),1fr));gap:1em;padding:.8em 2.2em 1.6em}
+.the{background:var(--giay);border:1px solid var(--ke);border-radius:.8em;padding:1em 1.15em 1.05em;display:flex;flex-direction:column;gap:.7em;border-top:.22em solid var(--navy)}
+.the.truong-ban{border-top-color:var(--do)}
+.the.nghi{background:#FBFAF6;border-top-color:#C9C3B4}
+.ld{display:flex;align-items:center;gap:.75em}
+.ld .vong{flex:none;width:2.6em;height:2.6em;border-radius:50%;display:grid;place-items:center;background:var(--vang-nhat);color:var(--do);font-family:'Noto Serif',serif;font-weight:700;font-size:1.05em;border:1.5px solid #F1D79B}
+.the.nghi .ld .vong{background:#F1EFE8;color:var(--mo2);border-color:#DDD8CB}
+.ld b{display:block;font-size:1.08em;line-height:1.25}
+.ld span{color:var(--mo);font-size:.86em}
+.muc{display:grid;grid-template-columns:4.9em 1fr;gap:.25em .7em;padding-top:.65em;border-top:1px dashed var(--ke)}
+.buoi{justify-self:start;align-self:start;font-size:.74em;font-weight:700;letter-spacing:.02em;padding:.18em .6em;border-radius:1em;white-space:nowrap;margin-top:.22em}
+.buoi.sang{background:var(--vang-nhat);color:#8A5A00}
+.buoi.chieu{background:#E4EAF3;color:var(--navy)}
+.buoi.ca{background:#FBE3E7;color:var(--do-dam)}
+.buoi.khac{background:#EFEFEF;color:var(--mo)}
+.nd{min-width:0}
+.nd p{margin:0;white-space:pre-line}
+.nd .phu{display:flex;flex-wrap:wrap;gap:.2em 1.1em;margin-top:.3em;color:var(--mo);font-size:.84em}
+.nd .phu i{font-style:normal;color:var(--do)}
+.the.nghi .nd p{color:var(--mo);font-style:italic}
+.trong{padding:3em 2.2em;text-align:center;color:var(--mo)}
+
+.chan{display:flex;justify-content:space-between;gap:1em;flex-wrap:wrap;padding:.9em 2.2em 1.4em;color:var(--mo2);font-size:.8em;border-top:1px solid var(--ke)}
+
+/* Điện thoại */
+@media (max-width:760px){
+  :root{--co:15px}
+  .dau{grid-template-columns:1fr;gap:.6em;padding:1em 1em .9em;text-align:center}
+  .dong-ho{text-align:center}.dong-ho b{display:inline;font-size:1.3em;margin-right:.4em}
+  .tieu-de h1{font-size:1.3em}
+  .dai{padding:1em 1em .2em;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .dai::-webkit-scrollbar{display:none}
+  .ngay{flex-direction:column;align-items:center;gap:0;min-width:4.4em;padding:.45em .5em}
+  .ngay-xem{padding:.9em 1em .2em}.ngay-xem .so-to{font-size:2.4em}
+  .luoi{padding:.6em 1em 1.2em;gap:.8em}
+  .chan{padding:.9em 1em 1.2em}
+  .nut-tuan .chu{display:none}
+  .nut-tuan{font-size:1.2em;padding:0 .55em}
+}
+/* TV: chữ to hơn, ẩn nút chuyển tuần */
+body.tv .nut-tuan{display:none}
+body.tv{--co: clamp(15px, .5vw + 7px, 24px)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="dau">
+  <div class="co-quan"><div class="tren">TỈNH ỦY TUYÊN QUANG</div><div class="duoi">BAN TUYÊN GIÁO</div><span class="gach"></span></div>
+  <div class="tieu-de"><h1 id="tieuDe">LỊCH CÔNG TÁC CỦA LÃNH ĐẠO BAN</h1><p id="khoang">Đang tải lịch…</p></div>
+  <div class="dong-ho" aria-live="off"><b id="gio">--:--</b><span id="ngayNay"></span></div>
+</header>
+<nav class="dai" id="dai" aria-label="Chọn ngày"></nav>
+<section class="ngay-xem" id="ngayXem"></section>
+<main class="luoi" id="luoi"></main>
+<footer class="chan"><span>Văn phòng Ban Tuyên giáo Tỉnh ủy. Trong quá trình thực hiện, nếu có thay đổi, lịch sẽ được cập nhật.</span><span id="capNhat"></span></footer>
+
+<script>
+const SUPABASE_URL = 'https://gpnizzmjmkoepglmnwlk.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdwbml6em1qbWtvZXBnbG1ud2xrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTg1MTgsImV4cCI6MjEwNjI5NDUxOH0.s9asDgh7E7zbNgn4DB7IaPSb3T6KRbGPDfps9gALPc0';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const isoD = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const tuIso = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const THU_NGAN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const laTV = new URLSearchParams(location.search).has('tv');
+if (laTV) document.body.classList.add('tv');
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+const S = { tuan: [], i: -1, muc: [], ngay: null, homNay: isoD(new Date()), daChonTay: false };
+
+function dongHo() {
+  const d = new Date();
+  $('gio').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $('ngayNay').textContent = `${THU[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+  const hn = isoD(d);
+  if (hn !== S.homNay) { S.homNay = hn; S.daChonTay = false; napTuan(); }
+}
+
+function chonTuanMacDinh() {
+  const hn = S.homNay, ds = S.tuan;
+  let i = ds.findIndex(t => t.tu_ngay <= hn && hn <= t.den_ngay);
+  if (i < 0) { // cuối tuần: ưu tiên tuần sắp tới trong 3 ngày, không có thì tuần gần nhất đã qua
+    i = ds.findIndex(t => t.tu_ngay > hn && (tuIso(t.tu_ngay) - tuIso(hn)) / 864e5 <= 3);
+    if (i < 0) { for (let k = ds.length - 1; k >= 0; k--) if (ds[k].tu_ngay <= hn) { i = k; break; } }
+    if (i < 0) i = ds.length - 1;
+  }
+  return i;
+}
+
+async function napTuan(giuViTri) {
+  const { data, error } = await sb.from('cc_lich_tuan').select('id, tuan, tu_ngay, den_ngay, cap_nhat_luc').eq('cong_bo', true).order('tu_ngay');
+  if (error) { $('khoang').textContent = 'Không tải được lịch. Kiểm tra kết nối mạng.'; return; }
+  S.tuan = data || [];
+  if (!S.tuan.length) { $('khoang').textContent = ''; $('dai').innerHTML = ''; $('ngayXem').innerHTML = ''; $('luoi').innerHTML = '<div class="trong">Chưa có lịch công tác nào được công bố.</div>'; return; }
+  const idCu = S.i >= 0 && S.tuan[S.i] ? S.tuan[S.i].id : null;
+  S.i = giuViTri && idCu ? Math.max(0, S.tuan.findIndex(t => t.id === idCu)) : chonTuanMacDinh();
+  await napMuc();
+}
+
+async function napMuc() {
+  const t = S.tuan[S.i];
+  const { data, error } = await sb.from('cc_lich_muc').select('*').eq('lich_id', t.id).order('ngay').order('thu_tu');
+  if (error) { $('luoi').innerHTML = '<div class="trong">Không tải được nội dung lịch.</div>'; return; }
+  S.muc = data || [];
+  const ngays = cacNgay(t);
+  if (!S.daChonTay || !ngays.includes(S.ngay)) S.ngay = ngays.includes(S.homNay) ? S.homNay : (S.homNay < t.tu_ngay ? ngays[0] : ngays.find(n => n >= S.homNay) || ngays[0]);
+  ve();
+}
+function cacNgay(t) {
+  const ds = [];
+  for (let d = tuIso(t.tu_ngay); isoD(d) <= t.den_ngay; d.setDate(d.getDate() + 1)) ds.push(isoD(d));
+  S.muc.forEach(m => { if (!ds.includes(m.ngay)) ds.push(m.ngay); });
+  return ds.sort();
+}
+const tach = s => { const t = String(s || '').replace(/^\s*(Đồng chí|Đ\/c)\s+/i, '').trim(); const i = t.indexOf(','); return i < 0 ? { ten: t, cv: '' } : { ten: t.slice(0, i).trim(), cv: t.slice(i + 1).trim() }; };
+const lopBuoi = b => { const s = String(b || '').toLowerCase(); return /sáng/.test(s) ? 'sang' : /chiều/.test(s) ? 'chieu' : /cả ngày/.test(s) ? 'ca' : 'khac'; };
+const chuDau = ten => { const p = ten.trim().split(/\s+/); return (p[p.length - 1] || '?').charAt(0).toUpperCase(); };
+
+function ve() {
+  const t = S.tuan[S.i];
+  const [y1, m1, d1] = t.tu_ngay.split('-').map(Number), [y2, m2, d2] = t.den_ngay.split('-').map(Number);
+  $('tieuDe').textContent = `LỊCH CÔNG TÁC TUẦN ${t.tuan ?? ''} CỦA LÃNH ĐẠO BAN`.replace('  ', ' ');
+  $('khoang').textContent = `(Từ ngày ${d1}/${m1}${y1 !== y2 ? '/' + y1 : ''} đến ngày ${d2}/${m2}/${y2})`;
+  document.title = `Lịch công tác tuần ${t.tuan ?? ''} — Ban Tuyên giáo Tỉnh ủy Tuyên Quang`;
+  $('capNhat').textContent = `Cập nhật lúc ${new Date(t.cap_nhat_luc).toLocaleString('vi-VN')}`;
+
+  const ngays = cacNgay(t);
+  $('dai').innerHTML = `<button class="nut-tuan" id="tuanTruoc" ${S.i <= 0 ? 'disabled' : ''} aria-label="Tuần trước">‹<span class="chu"> Tuần trước</span></button>`
+    + ngays.map(n => { const d = tuIso(n); return `<button class="ngay${n === S.homNay ? ' hom-nay' : ''}${n === S.ngay ? ' chon' : ''}" data-ngay="${n}" aria-pressed="${n === S.ngay}"><span class="thu">${laTV || innerWidth > 760 ? THU[d.getDay()] : THU_NGAN[d.getDay()]}</span><span class="so">${d.getDate()}/${d.getMonth() + 1}</span></button>`; }).join('')
+    + `<button class="nut-tuan" id="tuanSau" ${S.i >= S.tuan.length - 1 ? 'disabled' : ''} aria-label="Tuần sau"><span class="chu">Tuần sau </span>›</button>`;
+  $('dai').querySelectorAll('[data-ngay]').forEach(b => b.addEventListener('click', () => { S.ngay = b.dataset.ngay; S.daChonTay = true; ve(); }));
+  $('tuanTruoc').addEventListener('click', () => { S.i--; S.daChonTay = false; napMuc(); });
+  $('tuanSau').addEventListener('click', () => { S.i++; S.daChonTay = false; napMuc(); });
+  $('dai').querySelector('.chon')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+  const d = tuIso(S.ngay);
+  $('ngayXem').innerHTML = `<div class="so-to">${pad(d.getDate())}</div><div class="chu"><b>${THU[d.getDay()]}</b><span>tháng ${d.getMonth() + 1} năm ${d.getFullYear()}</span></div>${S.ngay === S.homNay ? '<span class="the-hn">Hôm nay</span>' : ''}`;
+
+  const dsNgay = S.muc.filter(m => m.ngay === S.ngay);
+  const ld = [];
+  dsNgay.forEach(m => { let g = ld.find(x => x.ten === m.lanh_dao); if (!g) { g = { ten: m.lanh_dao, muc: [] }; ld.push(g); } g.muc.push(m); });
+  if (!ld.length) { $('luoi').innerHTML = '<div class="trong">Ngày này chưa có lịch công tác.</div>'; return; }
+  $('luoi').innerHTML = ld.map(g => {
+    const { ten, cv } = tach(g.ten);
+    const nghi = g.muc.every(m => !m.buoi && /nghỉ/i.test(m.noi_dung || ''));
+    const truongBan = /^trưởng ban/i.test(cv);
+    return `<article class="the${nghi ? ' nghi' : ''}${truongBan ? ' truong-ban' : ''}">
+      <div class="ld"><div class="vong" aria-hidden="true">${esc(chuDau(ten))}</div><div><b>${esc(ten)}</b><span>${esc(cv)}</span></div></div>
+      ${g.muc.map(m => `<div class="muc">${m.buoi ? `<span class="buoi ${lopBuoi(m.buoi)}">${esc(m.buoi.replace(/^Buổi\s+/i, '').replace(/^./, c => c.toUpperCase()))}</span>` : '<span></span>'}
+        <div class="nd"><p>${esc(m.noi_dung || '')}</p>${m.dia_diem || m.chuan_bi ? `<div class="phu">${m.dia_diem ? `<span><i>Địa điểm:</i> ${esc(m.dia_diem)}</span>` : ''}${m.chuan_bi ? `<span><i>Chuẩn bị:</i> ${esc(m.chuan_bi)}</span>` : ''}</div>` : ''}</div></div>`).join('')}
+    </article>`;
+  }).join('');
+}
+
+// TV: nội dung dài hơn màn hình thì tự cuộn chậm xuống rồi quay lên
+function tuCuon() {
+  if (!laTV || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let huong = 1, dung = 250;
+  setInterval(() => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    if (max <= 4) return;
+    if (dung > 0) { dung--; return; }
+    window.scrollBy(0, huong * 1);
+    const y = scrollY;
+    if (huong > 0 && y >= max - 1) { huong = -1; dung = 160; }
+    else if (huong < 0 && y <= 0) { huong = 1; dung = 240; }
+    if (huong < 0) window.scrollBy(0, -12);
+  }, 40);
+}
+
+dongHo(); setInterval(dongHo, 1000 * 15);
+napTuan();
+setInterval(() => napTuan(true), 5 * 60 * 1000);
+addEventListener('resize', () => { if (S.tuan.length && S.ngay) ve(); });
+tuCuon();
+</script>
+</body>
+</html>

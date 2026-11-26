@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 :root{
   --do:#C8102E; --do-dam:#9E0B23; --vang:#F5A623; --vang-nhat:#FFF4DA;
@@ -188,7 +189,38 @@ dialog::backdrop{background:rgba(13,27,42,.35)}
 .tong-thang{text-align:right;margin:0 4px 16px;font-size:15px}
 .tong-thang b{color:var(--do)}
 
+/* ---------- Phòng, nghỉ phép, lịch ---------- */
+.luoi tr.hang-phong td{height:24px;background:#FBF3DF!important;border-bottom:1px solid var(--ke-dam);font-size:12px;font-weight:700;color:var(--do-dam);text-align:left;padding:0 10px}
+.luoi tr.hang-phong td.c-stt{background:#FBF3DF!important}
+.luoi tr.hang-phong td.c-ten{overflow:visible;text-overflow:clip;z-index:3}
+.bang tr.nhom-phong td{background:#FBF3DF;color:var(--do-dam);font-weight:700;font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--ke-dam)}
+.bang tr.nhom-phong td span{color:var(--mo);font-weight:500;margin-left:6px}
+.bang-cb td{vertical-align:middle}
+dialog.rong{max-width:860px}
+.hop .loi{min-height:0;margin:8px 0 0}
+.hop-than{max-height:calc(100vh - 220px);overflow:auto;padding:2px}
+.luoi-form.hai{grid-template-columns:1fr 1fr;align-items:start}
+.luoi-form .o-rong{grid-column:1/-1}
+.truong textarea{resize:vertical}
+.goi-y-nho{margin:0 0 10px;padding:8px 12px;background:var(--vang-nhat);border-left:3px solid var(--vang);border-radius:4px;font-size:13px}
+.tieu-de-nho{font-size:14px;margin:14px 0 6px}
+.cuon-doc{max-height:220px;overflow:auto;border:1px solid var(--ke);border-radius:6px}
+.tab-con{display:flex;gap:4px;margin-top:12px;border-bottom:1px solid var(--ke);flex-wrap:wrap}
+.tab-con button{border:0;background:none;padding:8px 12px;font-weight:500;color:var(--mo);border-bottom:3px solid transparent}
+.tab-con button.dang-chon{color:var(--navy);font-weight:600;border-bottom-color:var(--do)}
+.o-chon-nho{border:1px solid var(--ke-dam);border-radius:6px;padding:6px 8px;background:#fff}
+.bo-loc-ngang{margin-bottom:10px}.bo-loc-ngang input{border:1px solid var(--ke-dam);border-radius:6px;padding:8px 10px;width:min(420px,100%)}
+.kh-the{display:inline-grid;place-items:center;min-width:26px;height:22px;padding:0 5px;border-radius:11px;background:var(--vang-nhat);font-weight:700;font-size:12px}
+.bang-tong th.giua{text-align:center;border-bottom:1px solid var(--ke)}
+.bang-tong td.so,.bang-tong th.so{text-align:center}
+.bang-tong tfoot td{border-top:2px solid var(--ke-dam)}
+.bang-lich td{vertical-align:top}
+.bang-lich input,.bang-lich textarea{width:100%;border:1px solid var(--ke);border-radius:4px;padding:5px 7px;background:#fff;font:inherit;font-size:13px}
+.bang-lich textarea{resize:vertical;min-height:52px}
+.lich-ngay h2{font-size:15px;color:var(--do)}
+
 @media (max-width:760px){
+  .luoi-form.hai{grid-template-columns:1fr}
   header.dau{padding:10px 14px;gap:10px}
   .chon-thang{order:3;width:100%;justify-content:center}
   .tai-khoan .ten{display:none}
@@ -246,6 +278,8 @@ dialog::backdrop{background:rgba(13,27,42,.35)}
     <button type="button" data-tab="cong" class="dang-chon">Chấm công ngày</button>
     <button type="button" data-tab="gio">Làm thêm giờ</button>
     <button type="button" data-tab="ct">Công tác phí</button>
+    <button type="button" data-tab="nghi">Nghỉ phép</button>
+    <button type="button" data-tab="lich">Lịch công tác</button>
     <button type="button" data-tab="le">Ngày lễ, nghỉ bù</button>
     <button type="button" data-tab="canbo" data-quan-tri>Cán bộ</button>
     <button type="button" data-tab="caidat" data-quan-tri>Cài đặt</button>
@@ -269,6 +303,8 @@ dialog::backdrop{background:rgba(13,27,42,.35)}
     </section>
 
     <section id="vungCT" hidden></section>
+    <section id="vungNghi" hidden></section>
+    <section id="vungLich" hidden></section>
     <section id="vungLe" hidden></section>
     <section id="vungCanBo" hidden></section>
     <section id="vungCaiDat" hidden></section>
@@ -360,6 +396,7 @@ const KY_HIEU = [
   {k:'P',  ten:'Nghỉ phép',                phim:'3', nhom:'luong', lop:'kh-phep'},
   {k:'H',  ten:'Hội nghị, học tập',        phim:'4', nhom:'luong', lop:'kh-phep'},
   {k:'NB', ten:'Nghỉ bù',                  phim:'5', nhom:'luong', lop:'kh-phep'},
+  {k:'R',  ten:'Nghỉ việc riêng có lương', phim:'',  nhom:'luong', lop:'kh-phep'},
   {k:'Ô',  ten:'Ốm, điều dưỡng',           phim:'6', nhom:'bhxh',  lop:'kh-bhxh'},
   {k:'Cô', ten:'Con ốm',                   phim:'7', nhom:'bhxh',  lop:'kh-bhxh'},
   {k:'TS', ten:'Thai sản',                 phim:'8', nhom:'bhxh',  lop:'kh-bhxh'},
@@ -912,6 +949,256 @@ async function taoFileCongTacPhi(ExcelJS, D) {
   D.cacDot.forEach(dt => sheetC17(dt.ten, dt.tieuDe1, dt.tieuDe2, 'Chức vụ', dt.dong));
   return wb.xlsx.writeBuffer();
 }
+/* ---------- Phòng, cán bộ ---------- */
+const DS_DON_VI = ['Lãnh đạo Ban', 'Văn phòng Ban', 'Phòng Lý luận chính trị, Lịch sử Đảng',
+  'Phòng Tuyên truyền, Báo chí - Xuất bản', 'Phòng Khoa giáo, Văn hóa - Văn nghệ', 'Phòng Thông tin - Tổng hợp'];
+const DS_CHUC_VU = ['Trưởng Ban', 'Phó Trưởng ban Thường trực', 'Phó Trưởng Ban', 'Chánh Văn phòng',
+  'Phó Chánh Văn phòng', 'Trưởng phòng', 'Phó Trưởng phòng', 'Chuyên viên chính', 'Chuyên viên',
+  'Văn thư viên', 'Văn thư viên trung cấp', 'Kế toán viên', 'Kế toán viên trung cấp',
+  'Nhân viên lái xe', 'Nhân viên phục vụ'];
+const boDau = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+
+// Thứ tự chức vụ: so khớp không dấu, chức vụ gõ tự do vẫn xếp được
+function hangChucVu(cv) {
+  const s = boDau(cv);
+  if (!s) return 98;
+  if (/^truong ban/.test(s)) return 0;
+  if (/pho truong ban.*thuong truc/.test(s)) return 1;
+  if (/pho truong ban/.test(s)) return 2;
+  if (/^chanh van phong/.test(s)) return 3;
+  if (/pho chanh van phong|pho chanh vp/.test(s)) return 4;
+  if (/^truong phong/.test(s)) return 5;
+  if (/pho truong phong/.test(s)) return 6;
+  if (/chuyen vien chinh/.test(s)) return 7;
+  if (/chuyen vien/.test(s)) return 8;
+  if (/ke toan/.test(s)) return 9;
+  if (/van thu/.test(s)) return 10;
+  if (/lai xe/.test(s)) return 11;
+  if (/phuc vu|tap vu/.test(s)) return 12;
+  return 50;
+}
+const hangDonVi = dv => { const i = DS_DON_VI.indexOf(dv); return i < 0 ? 99 : i; };
+function soSanhCanBo(a, b) {
+  return hangDonVi(a.don_vi) - hangDonVi(b.don_vi) || hangChucVu(a.chuc_vu) - hangChucVu(b.chuc_vu)
+    || (a.stt ?? 999) - (b.stt ?? 999) || String(a.ho_ten).localeCompare(String(b.ho_ten), 'vi');
+}
+const laLanhDaoPhong = cv => { const h = hangChucVu(cv); return h >= 3 && h <= 6; };
+const tenNganDonVi = dv => ({ 'Lãnh đạo Ban': 'Lãnh đạo Ban', 'Văn phòng Ban': 'Văn phòng',
+  'Phòng Lý luận chính trị, Lịch sử Đảng': 'LLCT, LSĐ', 'Phòng Tuyên truyền, Báo chí - Xuất bản': 'TT, BC-XB',
+  'Phòng Khoa giáo, Văn hóa - Văn nghệ': 'KG, VH-VN', 'Phòng Thông tin - Tổng hợp': 'TT-TH' })[dv] || dv || 'Chưa xếp phòng';
+
+// "Chuyên viên Văn phòng Ban Tuyên giáo Tỉnh ủy", "Trưởng phòng Tuyên truyền, Báo chí - Xuất bản, Ban Tuyên giáo Tỉnh ủy"
+function chucVuDonVi(cb, tenBan) {
+  const cv = String(cb.chuc_vu || '').trim(), dv = String(cb.don_vi || '').trim();
+  const ban = tenBan || 'Ban Tuyên giáo Tỉnh ủy';
+  if (/ ban( thường trực)?$/i.test(' ' + cv)) return `${cv} ${ban.replace(/^Ban /, '')}`;
+  if (!dv || dv === 'Lãnh đạo Ban') return cv ? `${cv} ${ban}` : ban;
+  if (/văn phòng/i.test(cv)) return `${cv} ${ban}`;
+  if (dv === 'Văn phòng Ban') return `${cv ? cv + ' ' : ''}Văn phòng ${ban}`;
+  if (/trưởng phòng$/i.test(cv)) return `${cv} ${dv.replace(/^Phòng /, '')}, ${ban}`;
+  return `${cv ? cv + ' ' : ''}${dv}, ${ban}`;
+}
+
+/* ---------- Ngày tháng ---------- */
+const isoD = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+const tuIso = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+function cacNgay(tu, den) {
+  const kq = [];
+  for (let t = tuIso(tu); isoD(t) <= den; t.setDate(t.getDate() + 1)) { kq.push(isoD(t)); if (kq.length > 400) break; }
+  return kq;
+}
+// leTheoNam: (nam) => Map ngày lễ của năm đó
+function ngayLamViecTrong(tu, den, leTheoNam) {
+  return cacNgay(tu, den).filter(s => { const [y, m, d] = s.split('-').map(Number); return loaiNgay(y, m, d, leTheoNam(y)) === 'lam'; });
+}
+const ngayVN = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return `${d}/${m}/${y}`; };
+const ngayVNGon = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return `${d}/${m}/${y}`; };
+
+/* ---------- Loại đơn nghỉ ---------- */
+const LOAI_DON = {
+  phep:        { ten: 'Nghỉ phép năm', kh: 'P',  tieuDe: 'ĐƠN XIN NGHỈ PHÉP' },
+  viec_rieng:  { ten: 'Nghỉ việc riêng có hưởng lương', kh: 'R',  tieuDe: 'ĐƠN XIN NGHỈ VIỆC RIÊNG' },
+  khong_luong: { ten: 'Nghỉ không hưởng lương', kh: 'No', tieuDe: 'ĐƠN XIN NGHỈ KHÔNG HƯỞNG LƯƠNG' },
+  om:          { ten: 'Nghỉ ốm', kh: 'Ô',  tieuDe: 'ĐƠN XIN NGHỈ ỐM' },
+  con_om:      { ten: 'Nghỉ chăm con ốm', kh: 'Cô', tieuDe: 'ĐƠN XIN NGHỈ CHĂM CON ỐM' },
+  thai_san:    { ten: 'Nghỉ thai sản', kh: 'TS', tieuDe: 'ĐƠN XIN NGHỈ THAI SẢN' },
+};
+// Điều 115 Bộ luật Lao động 2019 (khoản 1: hưởng nguyên lương)
+const VIEC_RIENG = [
+  ['Bản thân kết hôn', 3],
+  ['Con đẻ, con nuôi kết hôn', 1],
+  ['Cha đẻ, mẹ đẻ, cha nuôi, mẹ nuôi chết', 3],
+  ['Cha đẻ, mẹ đẻ, cha nuôi, mẹ nuôi của vợ hoặc chồng chết', 3],
+  ['Vợ hoặc chồng chết', 3],
+  ['Con đẻ, con nuôi chết', 3],
+];
+
+/* ---------- Phép năm: 12 ngày + 1 ngày cho mỗi đủ 5 năm (Điều 113, 114 BLLĐ 2019) ---------- */
+// dauKy: {tieu_chuan, da_nghi, ton_nam_truoc} của năm (có thể null)
+function tieuChuanPhep(cb, nam, dauKy) {
+  if (dauKy && dauKy.tieu_chuan !== null && dauKy.tieu_chuan !== undefined && dauKy.tieu_chuan !== '')
+    return { so: Number(dauKy.tieu_chuan), thamNien: null, ghi: 'nhập tay' };
+  const td = cb.ngay_tuyen_dung;
+  if (!td) return { so: 12, thamNien: null, ghi: 'chưa có ngày tuyển dụng' };
+  const [y, m, d] = td.split('-').map(Number);
+  if (y > nam) return { so: 0, thamNien: 0, ghi: 'chưa tuyển dụng' };
+  let soNam = nam - y; // đủ năm tính đến 31/12 của năm xét
+  const them = Math.floor(soNam / 5);
+  let so = 12 + them, ghi = them ? `12 + ${them} thâm niên (${soNam} năm)` : `12 (${soNam} năm công tác)`;
+  if (y === nam) { // chưa đủ 12 tháng: tính theo tỷ lệ số tháng làm việc
+    const thang = 12 - m + (d <= 15 ? 1 : 0);
+    so = Math.round(12 * thang / 12);
+    ghi = `tỷ lệ ${thang}/12 tháng`;
+  }
+  return { so, thamNien: soNam, ghi };
+}
+
+// dsP: các ngày chấm P của người đó (chuỗi ISO, mọi năm); layDauKy(nam) -> dauKy|null; namDau: năm bắt đầu theo dõi
+function tinhPhepNam(cb, nam, dsP, layDauKy, namDau) {
+  if (nam < namDau) return null;
+  const dk = layDauKy(nam) || {};
+  const tc = tieuChuanPhep(cb, nam, dk);
+  let ton;
+  if (dk.ton_nam_truoc !== null && dk.ton_nam_truoc !== undefined && dk.ton_nam_truoc !== '') ton = Number(dk.ton_nam_truoc);
+  else if (nam === namDau) ton = 0;
+  else { const truoc = tinhPhepNam(cb, nam - 1, dsP, layDauKy, namDau); ton = truoc ? Math.max(0, truoc.conLai) : 0; }
+  const trongNam = dsP.filter(s => s.startsWith(nam + '-'));
+  const quyI = trongNam.filter(s => s <= `${nam}-03-31`).length;
+  const dungTon = Math.min(ton, quyI);
+  const daNghiTruoc = Number(dk.da_nghi || 0);
+  const dungNamNay = trongNam.length - dungTon + daNghiTruoc;
+  return {
+    tieuChuan: tc.so, ghiTieuChuan: tc.ghi, ton, dungTon, tonHetHan: ton - dungTon,
+    daNghiApp: trongNam.length, daNghiTruoc, dungNamNay, conLai: tc.so - dungNamNay,
+    // còn được dùng tính đến một ngày: tồn chỉ dùng được đến hết quý I
+    conDuocDung: ngay => (ngay <= `${nam}-03-31` ? ton - dungTon : 0) + tc.so - dungNamNay,
+  };
+}
+
+/* ---------- Đọc lịch công tác tuần từ file Word ---------- */
+function docLichTuan(xml, DOMParserImpl) {
+  const doc = new DOMParserImpl().parseFromString(xml, 'text/xml');
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const con = (el, ten) => { const k = []; for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 1 && n.localName === ten) k.push(n); return k; };
+  const tat = (el, ten) => Array.from(el.getElementsByTagNameNS(W, ten));
+  const chuDoan = p => {
+    let t = '';
+    const di = n => { for (let c = n.firstChild; c; c = c.nextSibling) { if (c.nodeType !== 1) continue;
+      if (c.localName === 't') t += c.textContent; else if (c.localName === 'br' || c.localName === 'cr') t += '\n'; else if (c.localName === 'tab') t += ' ';
+      else if (c.localName !== 'pPr' && c.localName !== 'rPr') di(c); } };
+    di(p);
+    return t.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  };
+  const chuO = tc => con(tc, 'p').map(chuDoan).filter(Boolean).join('\n');
+  const body = tat(doc, 'body')[0];
+  const doanNgoai = con(body, 'p').map(chuDoan);
+  const tatCaChu = tat(body, 'p').map(chuDoan).join('\n');
+
+  const kq = { tuan: null, tuNgay: null, denNgay: null, ngayVanBan: null, nguoiKy: '', chucDanhKy: '', muc: [], canhBao: [] };
+  const mTuan = tatCaChu.match(/LỊCH CÔNG TÁC TUẦN\s*(\d+)/i);
+  if (mTuan) kq.tuan = +mTuan[1];
+  const mKhoang = tatCaChu.match(/Từ ngày\s*(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{4}))?\s*đến ngày\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})/i);
+  if (mKhoang) {
+    const nam2 = +mKhoang[6], thang1 = +mKhoang[2], nam1 = mKhoang[3] ? +mKhoang[3] : (thang1 > +mKhoang[5] ? nam2 - 1 : nam2);
+    kq.tuNgay = `${nam1}-${pad(thang1)}-${pad(+mKhoang[1])}`;
+    kq.denNgay = `${nam2}-${pad(+mKhoang[5])}-${pad(+mKhoang[4])}`;
+  }
+  const mNgay = tatCaChu.match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
+  if (mNgay) kq.ngayVanBan = `${mNgay[3]}-${pad(+mNgay[2])}-${pad(+mNgay[1])}`;
+
+  // Bảng lịch: bảng có ô tiêu đề "Lãnh đạo Ban" và "Nội dung"
+  const bang = tat(body, 'tbl').find(t => { const r = con(t, 'tr')[0]; return r && /Lãnh đạo/i.test(chuDoanDauHang(r)) && /Nội dung/i.test(chuDoanDauHang(r)); });
+  function chuDoanDauHang(tr) { return con(tr, 'tc').map(chuO).join(' | '); }
+  if (!bang) { kq.canhBao.push('Không tìm thấy bảng lịch (cần có cột "Lãnh đạo Ban" và "Nội dung công tác").'); return kq; }
+
+  let ngay = null, lanhDao = '', thuTu = 0;
+  for (const tr of con(bang, 'tr').slice(1)) {
+    const o = con(tr, 'tc');
+    const chu = o.map(chuO);
+    const tieuDeNgay = chu[0] && /^THỨ\s|^CHỦ NHẬT/i.test(chu[0]) ? chu[0] : null;
+    if (tieuDeNgay) {
+      const m = tieuDeNgay.match(/\((\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})\)/);
+      ngay = m ? `${m[3]}-${pad(+m[2])}-${pad(+m[1])}` : null;
+      if (!m) kq.canhBao.push(`Không đọc được ngày ở dòng "${tieuDeNgay}".`);
+      lanhDao = '';
+      continue;
+    }
+    if (!ngay || o.length < 3) continue;
+    const vMerge = tat(o[0], 'vMerge')[0];
+    const noiTiep = vMerge && vMerge.getAttributeNS(W, 'val') !== 'restart';
+    if (chu[0] && !noiTiep) lanhDao = chu[0].replace(/\n/g, ' ');
+    const dong = { ngay, lanh_dao: lanhDao, buoi: (chu[1] || '').replace(/\n/g, ' '), noi_dung: chu[2] || '', dia_diem: (chu[3] || '').replace(/\n/g, ' '), chuan_bi: (chu[4] || '').replace(/\n/g, ' '), thu_tu: thuTu++ };
+    if (!dong.lanh_dao && !dong.noi_dung) continue;
+    kq.muc.push(dong);
+  }
+  // Người ký: dòng cuối ô chữ ký (sau "TRƯỞNG BAN")
+  const bangKy = tat(body, 'tbl').slice(-1)[0];
+  if (bangKy && bangKy !== bang) {
+    const oKy = tat(bangKy, 'tc').map(tc => con(tc, 'p').map(chuDoan).filter(Boolean)).find(ds => ds.some(x => /TRƯỞNG BAN/i.test(x)));
+    if (oKy) { const dong = oKy.join('\n').split('\n').filter(Boolean); kq.nguoiKy = dong[dong.length - 1]; kq.chucDanhKy = dong.slice(0, -1).join('\n'); }
+  }
+  if (!kq.tuNgay && kq.muc.length) { const ds = kq.muc.map(x => x.ngay).sort(); kq.tuNgay = ds[0]; kq.denNgay = ds[ds.length - 1]; }
+  return kq;
+}
+
+// "Đồng chí Trần Mạnh Lợi, Trưởng Ban" -> {ten, chucVu}
+function tachLanhDao(s) {
+  const t = String(s || '').replace(/^\s*(Đồng chí|Đ\/c|đ\/c)\s+/i, '').trim();
+  const i = t.indexOf(',');
+  return i < 0 ? { ten: t, chucVu: '' } : { ten: t.slice(0, i).trim(), chucVu: t.slice(i + 1).trim() };
+}
+
+/* ---------- Tạo file Word đơn xin nghỉ (JSZip) ---------- */
+// d = {tieuDe, kinhGui:[..], hoTen, chucVuDonVi, cacDoan:[..], diaDanh, ngayViet:'YYYY-MM-DD',
+//      xacNhan:{tieuDe, chucDanh, ten}|null, duyet:{dongs:[..], ten}|null}
+async function taoDonWord(JSZip, d) {
+  const x = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const r = (t, o = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : ''}</w:rPr>${String(t).split('\t').map((p, k) => (k ? '<w:tab/>' : '') + (p ? `<w:t xml:space="preserve">${x(p)}</w:t>` : '')).join('')}</w:r>`;
+  const p = (noiDung, o = {}) => `<w:p><w:pPr>${o.tabs ? `<w:tabs>${o.tabs.map(v => `<w:tab w:val="left" w:pos="${v}"/>`).join('')}</w:tabs>` : ''}<w:snapToGrid w:val="0"/><w:spacing w:before="${o.before || 0}" w:after="0" w:line="${o.line || 360}" w:lineRule="exact"/>${o.ind ? `<w:ind w:firstLine="${o.ind}"/>` : ''}<w:jc w:val="${o.jc || 'left'}"/></w:pPr>${noiDung}</w:p>`;
+  const trong = (n, o) => Array.from({ length: n }, () => p('', o)).join('');
+  const DAI = 2232000; // 6,2 cm: đường kẻ dưới tiêu ngữ, vẽ bằng Shapes
+  const duongKe = `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251659264" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>center</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>40000</wp:posOffset></wp:positionV><wp:extent cx="${DAI}" cy="0"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="1" name="Duong ke tieu ngu"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvCnPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${DAI}" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r>`;
+  const [ny, nm, nd] = String(d.ngayViet || '').split('-').map(Number);
+  const ngayViet = d.ngayViet ? `${d.diaDanh || 'Tuyên Quang'}, ngày ${nd} tháng ${nm} năm ${ny}` : `${d.diaDanh || 'Tuyên Quang'}, ngày ..... tháng ..... năm ......`;
+  const oP = (dongs) => dongs.map(([t, o]) => `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/></w:pPr>${t ? r(t, o) : ''}</w:p>`).join('') || '<w:p/>';
+  const oBang = (w, dongs) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${oP(dongs)}</w:tc>`;
+  const hang = (trai, phai, cao) => `<w:tr>${cao ? `<w:trPr><w:trHeight w:val="${cao}"/></w:trPr>` : ''}${oBang(5103, trai)}${oBang(4820, phai)}</w:tr>`;
+  const xn = d.xacNhan;
+  const bangKy = `<w:tbl><w:tblPr><w:tblW w:w="9923" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid><w:gridCol w:w="5103"/><w:gridCol w:w="4820"/></w:tblGrid>`
+    + hang(xn ? [[xn.tieuDe, { b: true, sz: 24 }], [xn.chucDanh, { sz: 24 }]] : [], [[ngayViet, { i: true, sz: 26 }], ['NGƯỜI VIẾT', { b: true }]])
+    + hang([], [], 1500)
+    + hang(xn ? [[xn.ten || '', { b: true }]] : [], [[d.hoTen, { b: true }]])
+    + `</w:tbl>`;
+  const kinhGui = d.kinhGui.map((dong, i) => p(i === 0 ? r('\tKính gửi:', { b: true }) + r('\t' + dong, { b: true }) : r('\t\t' + dong, { b: true }), { tabs: [1418, 3402] })).join('');
+  const than = [
+    p(r('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', { b: true }), { jc: 'center' }),
+    p(r('Độc lập - Tự do - Hạnh phúc', { b: true }), { jc: 'center' }),
+    p(duongKe, { jc: 'center' }),
+    p(r(d.tieuDe, { b: true, sz: 32 }), { jc: 'center', before: 120 }),
+    trong(1),
+    kinhGui,
+    trong(1),
+    p(r('Tên tôi là: ' + d.hoTen), { before: 120, ind: 567, jc: 'both' }),
+    p(r('Chức vụ, đơn vị công tác: ' + d.chucVuDonVi + '.'), { before: 120, ind: 567, jc: 'both' }),
+    ...d.cacDoan.map(t => p(r(t), { before: 120, ind: 567, jc: 'both' })),
+    p(r('Tôi xin chân thành cảm ơn.'), { before: 120, ind: 567, jc: 'both' }),
+    p('', { line: 240 }),
+    bangKy,
+    d.duyet ? trong(1) + p(r('Xác nhận của Lãnh đạo Ban', { b: true }), { jc: 'center' })
+      + d.duyet.dongs.map((t, i) => p(r(t, { b: i === 0 }), { jc: 'center' })).join('')
+      + trong(4, { jc: 'center' }) + p(r(d.duyet.ten || '', { b: true }), { jc: 'center' }) : '',
+  ].join('');
+  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" mc:Ignorable="w14 wp14"><w:body>${than}<w:sectPr><w:pgSz w:w="11907" w:h="16840" w:code="9"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="720" w:footer="720" w:gutter="0"/><w:cols w:space="720"/></w:sectPr></w:body></w:document>`;
+  const z = new JSZip();
+  z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+  z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  z.file('word/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="28"/><w:szCs w:val="28"/><w:lang w:val="vi-VN" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>');
+  z.file('word/document.xml', docXml);
+  return z.generateAsync({ type: typeof window === 'undefined' ? 'nodebuffer' : 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
 /* ==== HET LOGIC CHUNG ==== */
 
 /* =====================================================================
@@ -1027,7 +1314,9 @@ async function taiCaiDat() {
 async function taiCanBo() {
   const {data, error} = await S.sb.from('cc_can_bo').select('*').order('stt').order('ho_ten');
   if (error) return thongBao('Không tải được danh sách cán bộ: ' + error.message, true);
-  S.canBo = data || [];
+  S.canBo = (data || []).sort(soSanhCanBo);
+  const dk = await S.sb.from('cc_phep_dau_ky').select('*').eq('nam', S.nam);
+  S.dauKyNam = new Map((dk.data || []).map(x => [x.can_bo_id, x]));
 }
 
 async function taiNgayLe(nam) {
@@ -1039,6 +1328,7 @@ async function taiNgayLe(nam) {
   (data || []).forEach(x => m.set(x.ngay, {...x, coDinh: false}));
   S.leNam = m;
   S.leNamDaTai = nam;
+  if (S.leCache) S.leCache.set(nam, m);
 }
 
 async function taiThang() {
@@ -1102,11 +1392,15 @@ function veTab() {
   const t = S.tab;
   $('vungLuoi').hidden = !(t === 'cong' || t === 'gio');
   $('vungCT').hidden = t !== 'ct';
+  $('vungNghi').hidden = t !== 'nghi';
+  $('vungLich').hidden = t !== 'lich';
   $('vungLe').hidden = t !== 'le';
   $('vungCanBo').hidden = t !== 'canbo';
   $('vungCaiDat').hidden = t !== 'caidat';
   if (t === 'cong' || t === 'gio') veLuoi();
   else if (t === 'ct') moTabCongTac();
+  else if (t === 'nghi') moTabNghi();
+  else if (t === 'lich') moTabLich();
   else if (t === 'le') veNgayLe();
   else if (t === 'canbo') veCanBo();
   else if (t === 'caidat') veCaiDat();
@@ -1154,7 +1448,9 @@ function veLuoi() {
   const cotTong = gio ? ['Ngày thường', 'T7, CN', 'Lễ, Tết', 'Làm đêm'] : ['Hưởng lương', 'Không lương', 'BHXH'];
   cotTong.forEach((t, i) => h += `<th class="tong${i ? '' : ' dau-tien'}">${t}</th>`);
   h += '</tr></thead><tbody>';
+  let dvTruoc;
   S.dsHien.forEach((cb, r) => {
+    if (cb.don_vi !== dvTruoc) { dvTruoc = cb.don_vi; h += `<tr class="hang-phong"><td class="c-stt"></td><td class="c-ten">${esc(cb.don_vi || 'Chưa xếp phòng')}</td><td colspan="${soNgay + cotTong.length}"></td></tr>`; }
     h += `<tr><td class="c-stt">${r + 1}</td><td class="c-ten" data-r="${r}" title="${esc(cb.ho_ten + (cb.chuc_vu ? ' - ' + cb.chuc_vu : ''))}. Bấm để chọn cả hàng.">${esc(cb.ho_ten)}${cb.dang_lam_viec ? '' : '<small>(đã ngừng theo dõi)</small>'}</td>`;
     for (let d = 1; d <= soNgay; d++) h += `<td class="o lw-${loai[d]}" data-r="${r}" data-d="${d}"></td>`;
     cotTong.forEach((_, i) => h += `<td class="tong${i ? '' : ' dau-tien'}" data-tong="${r}-${i}"></td>`);
@@ -1814,6 +2110,599 @@ $('dlgCTP').addEventListener('close', async () => {
   }
 });
 
+/* ---------- Tab Nghỉ phép ---------- */
+S.ng = { tab: 'don', nam: null, ky: 'nam', tim: '', du: null };
+const KH_NGHI = ['P', 'R', 'No', 'Ô', 'Cô', 'TS'];
+S.leCache = new Map();
+async function leCuaNam(nam) {
+  if (S.leCache.has(nam)) return S.leCache.get(nam);
+  const { data } = await S.sb.from('cc_ngay_le').select('*').gte('ngay', `${nam}-01-01`).lte('ngay', `${nam}-12-31`);
+  const m = new Map();
+  leCoDinh(nam).forEach(x => m.set(x.ngay, x));
+  (data || []).forEach(x => m.set(x.ngay, { ...x, coDinh: false }));
+  S.leCache.set(nam, m);
+  return m;
+}
+async function napLeKhoang(tu, den) { for (let y = +tu.slice(0, 4); y <= +den.slice(0, 4); y++) await leCuaNam(y); }
+const leDongBo = nam => S.leCache.get(nam) || new Map(leCoDinh(nam).map(x => [x.ngay, x]));
+const namDauPhep = () => +S.caiDat.nam_bat_dau_phep || 2026;
+const hai = n => String(n).padStart(2, '0');
+
+async function napNghi() {
+  const nam = S.ng.nam, namDau = Math.min(namDauPhep(), nam);
+  const tatCa = async (tao) => { const kq = []; for (let f = 0; ; f += 1000) { const { data, error } = await tao().range(f, f + 999); if (error) throw error; kq.push(...data); if (data.length < 1000) break; } return kq; };
+  const [don, o, dk] = await Promise.all([
+    tatCa(() => S.sb.from('cc_don_nghi').select('*').lte('tu_ngay', `${nam}-12-31`).gte('den_ngay', `${nam}-01-01`).order('tu_ngay', { ascending: false })),
+    tatCa(() => S.sb.from('cc_cham_cong').select('can_bo_id, ngay, ky_hieu').in('ky_hieu', KH_NGHI).gte('ngay', `${namDau}-01-01`).lte('ngay', `${nam}-12-31`)),
+    tatCa(() => S.sb.from('cc_phep_dau_ky').select('*').gte('nam', namDau).lte('nam', nam + 1)),
+  ]);
+  const oTheoNguoi = new Map();
+  o.forEach(x => { if (!oTheoNguoi.has(x.can_bo_id)) oTheoNguoi.set(x.can_bo_id, []); oTheoNguoi.get(x.can_bo_id).push(x); });
+  const dkMap = new Map(dk.map(x => [`${x.nam}|${x.can_bo_id}`, x]));
+  S.ng.du = { don, oTheoNguoi, dkMap, namDau };
+  await leCuaNam(nam);
+}
+function phepCua(cb, nam) {
+  const du = S.ng.du;
+  const dsP = (du.oTheoNguoi.get(cb.id) || []).filter(x => x.ky_hieu === 'P').map(x => x.ngay);
+  return tinhPhepNam(cb, nam, dsP, n => du.dkMap.get(`${n}|${cb.id}`), du.namDau);
+}
+
+async function moTabNghi() {
+  if (!S.ng.nam) S.ng.nam = S.nam;
+  $('vungNghi').innerHTML = '<div class="dang-tai">Đang tải dữ liệu nghỉ phép...</div>';
+  try { await napNghi(); } catch (e) {
+    $('vungNghi').innerHTML = `<div class="the"><p class="loi">Không tải được dữ liệu nghỉ: ${esc(e.message)}. Nếu chưa chạy file capnhat_nghiphep_lich.sql thì chạy trong SQL Editor của Supabase rồi tải lại trang.</p></div>`;
+    return;
+  }
+  veNghi();
+}
+
+function veNghi() {
+  const nam = S.ng.nam;
+  const TAB = [['don', 'Đơn nghỉ'], ['tong', 'Tổng hợp ngày nghỉ'], ['dauky', 'Số liệu phép đầu kỳ']];
+  let h = `<div class="the"><div class="dong-dau"><div>
+      <h2>Nghỉ phép, nghỉ việc riêng và các chế độ nghỉ năm ${nam}</h2>
+      <p class="mo-ta">Tạo đơn ở đây thì đơn được lưu, tải về bản Word và tự điền ký hiệu vào bảng chấm công các ngày làm việc trong khoảng nghỉ. Phép năm tính 12 ngày, cứ đủ 5 năm công tác cộng thêm 1 ngày; phép năm trước còn lại được dùng đến hết quý I.</p>
+    </div><div class="hang-nut" style="margin:0">
+      <label class="chu-nho" for="ngNam">Năm</label><select id="ngNam" class="o-chon-nho">${[nam - 1, nam, nam + 1].map(y => `<option${y === nam ? ' selected' : ''}>${y}</option>`).join('')}</select>
+      <button type="button" class="nut chinh" id="nutTaoDon">Tạo đơn nghỉ</button></div></div>
+    <div class="tab-con">${TAB.map(([k, n]) => `<button type="button" data-ngtab="${k}" class="${S.ng.tab === k ? 'dang-chon' : ''}">${n}</button>`).join('')}</div></div>
+    <div id="ngThan"></div>`;
+  $('vungNghi').innerHTML = h;
+  $('ngNam').addEventListener('change', e => { S.ng.nam = +e.target.value; moTabNghi(); });
+  $('nutTaoDon').addEventListener('click', () => suaDon(null));
+  $('vungNghi').querySelectorAll('[data-ngtab]').forEach(b => b.addEventListener('click', () => { S.ng.tab = b.dataset.ngtab; veNghi(); }));
+  ({ don: veDsDon, tong: veTongNghi, dauky: veDauKy })[S.ng.tab]();
+}
+
+function veDsDon() {
+  const du = S.ng.du, tim = boDau(S.ng.tim);
+  const ten = id => S.canBo.find(c => c.id === id);
+  const ds = du.don.filter(d => !tim || boDau(`${ten(d.can_bo_id)?.ho_ten || ''} ${LOAI_DON[d.loai]?.ten} ${d.ly_do || ''}`).includes(tim));
+  let h = `<div class="the"><div class="bo-loc-ngang"><input type="search" id="ngTim" placeholder="Tìm theo tên, loại đơn, lý do" value="${esc(S.ng.tim)}"></div>`;
+  if (!du.don.length) h += `<p class="chu-nho">Năm ${S.ng.nam} chưa có đơn nghỉ nào. Bấm "Tạo đơn nghỉ" để bắt đầu.</p>`;
+  else h += `<div class="cuon-ngang"><table class="bang"><thead><tr><th>TT</th><th>Họ và tên</th><th>Loại</th><th>Thời gian</th><th class="so">Số ngày</th><th>Lý do</th><th>Ngày viết</th><th></th></tr></thead><tbody>
+    ${ds.map((d, i) => { const cb = ten(d.can_bo_id) || { ho_ten: '(đã xóa)' }; const l = LOAI_DON[d.loai] || {};
+      return `<tr><td class="so">${i + 1}</td><td><b>${esc(cb.ho_ten)}</b><div class="chu-nho">${esc(tenNganDonVi(cb.don_vi))}</div></td>
+      <td><span class="kh-the">${esc(l.kh || '')}</span> ${esc(l.ten || d.loai)}</td>
+      <td>${d.tu_ngay === d.den_ngay ? ngayVN(d.tu_ngay) : `${ngayVN(d.tu_ngay)} – ${ngayVN(d.den_ngay)}`}</td>
+      <td class="so">${dinhDangSo(+d.so_ngay) || 0}</td><td>${esc(d.ly_do || '')}</td><td>${ngayVN(d.ngay_viet)}</td>
+      <td><div class="hang-nut" style="margin:0;flex-wrap:nowrap"><button type="button" class="nut phu nho" data-word="${d.id}">Word</button><button type="button" class="nut phu nho" data-sua-don="${d.id}">Sửa</button><button type="button" class="nut xoa nho" data-xoa-don="${d.id}">Xóa</button></div></td></tr>`; }).join('')}
+    </tbody></table></div>`;
+  h += '</div>';
+  $('ngThan').innerHTML = h;
+  const tk = $('ngTim'); tk.addEventListener('input', () => { S.ng.tim = tk.value; const p = tk.selectionStart; veDsDon(); const t2 = $('ngTim'); t2.focus(); t2.setSelectionRange(p, p); });
+  $('ngThan').querySelectorAll('[data-word]').forEach(b => b.addEventListener('click', () => taiWordDon(du.don.find(d => d.id === +b.dataset.word))));
+  $('ngThan').querySelectorAll('[data-sua-don]').forEach(b => b.addEventListener('click', () => suaDon(du.don.find(d => d.id === +b.dataset.suaDon))));
+  $('ngThan').querySelectorAll('[data-xoa-don]').forEach(b => b.addEventListener('click', () => xoaDon(du.don.find(d => d.id === +b.dataset.xoaDon))));
+}
+
+/* --- Người ký mặc định --- */
+const dsLanhDaoBan = () => S.canBo.filter(c => c.dang_lam_viec && (c.don_vi === 'Lãnh đạo Ban' || hangChucVu(c.chuc_vu) <= 2));
+const dsLanhDaoPhong = () => S.canBo.filter(c => c.dang_lam_viec && laLanhDaoPhong(c.chuc_vu));
+function chucDanhDuyet(c) { return hangChucVu(c.chuc_vu) === 0 ? 'TRƯỞNG BAN' : 'K/T TRƯỞNG BAN\nPHÓ TRƯỞNG BAN'; }
+function chucDanhXacNhan(c) { return String(c.chuc_vu || '').toUpperCase(); }
+function tieuDeXacNhan(c) { return c && c.don_vi === 'Văn phòng Ban' ? 'XÁC NHẬN CỦA LÃNH ĐẠO VĂN PHÒNG' : 'XÁC NHẬN CỦA LÃNH ĐẠO PHÒNG'; }
+function macDinhXacNhan(cb) {
+  if (!cb || cb.don_vi === 'Lãnh đạo Ban') return null;
+  const ds = dsLanhDaoPhong().filter(c => c.don_vi === cb.don_vi && c.id !== cb.id).sort(soSanhCanBo);
+  return ds[0] || null;
+}
+function macDinhKinhGui(cb) {
+  if (!cb) return '- Lãnh đạo Ban,\n- Lãnh đạo Văn phòng Ban.';
+  if (cb.don_vi === 'Lãnh đạo Ban') return hangChucVu(cb.chuc_vu) === 0 ? '- Thường trực Tỉnh ủy.' : '- Đồng chí Trưởng Ban Tuyên giáo Tỉnh ủy.';
+  return `- Lãnh đạo Ban,\n- Lãnh đạo ${cb.don_vi === 'Văn phòng Ban' ? 'Văn phòng Ban' : cb.don_vi}.`;
+}
+
+/* --- Tạo, sửa đơn --- */
+async function suaDon(don) {
+  const moi = !don;
+  const ldb = dsLanhDaoBan().sort(soSanhCanBo), ldp = dsLanhDaoPhong().sort(soSanhCanBo);
+  let nhoDuyet = null; try { nhoDuyet = localStorage.getItem('cc_nguoi_duyet_don'); } catch (e) {}
+  const homNayIso = isoD(new Date());
+  don = don || { loai: 'phep', tu_ngay: homNayIso, den_ngay: homNayIso, ngay_viet: homNayIso };
+  const nhom = DS_DON_VI.map(dv => [dv, S.canBo.filter(c => c.dang_lam_viec && c.don_vi === dv)]).filter(x => x[1].length);
+  const ngoai = S.canBo.filter(c => c.dang_lam_viec && !DS_DON_VI.includes(c.don_vi));
+  if (ngoai.length) nhom.push(['Chưa xếp phòng', ngoai]);
+  const chonCb = `<option value="">— Chọn cán bộ —</option>` + nhom.map(([dv, ds]) => `<optgroup label="${esc(dv)}">${ds.map(c => `<option value="${c.id}"${c.id === don.can_bo_id ? ' selected' : ''}>${esc(c.ho_ten)} — ${esc(c.chuc_vu || '')}</option>`).join('')}</optgroup>`).join('');
+  const lyDoVR = VIEC_RIENG.find(v => v[0] === don.ly_do);
+  const kq = await moHop({
+    tieuDe: moi ? 'Tạo đơn nghỉ' : 'Sửa đơn nghỉ', rong: true, nutChinh: moi ? 'Lưu và tải đơn Word' : 'Lưu thay đổi',
+    noiDung: `<div class="luoi-form hai">
+      <div class="truong"><label>Cán bộ *</label><select name="can_bo_id">${chonCb}</select></div>
+      <div class="truong"><label>Loại đơn</label><select name="loai">${oChon(Object.entries(LOAI_DON).map(([k, v]) => [k, `${v.ten} (${v.kh})`]), don.loai)}</select></div>
+      <div class="truong"><label>Từ ngày *</label><input type="date" name="tu_ngay" value="${esc(don.tu_ngay)}"></div>
+      <div class="truong"><label>Đến hết ngày *</label><input type="date" name="den_ngay" value="${esc(don.den_ngay)}"></div>
+      <div class="o-rong" id="dnTinh"></div>
+      <div class="truong" data-vr><label>Lý do nghỉ việc riêng</label><select name="vr">${oChon(VIEC_RIENG.map(v => [v[0], `${v[0]} (${v[1]} ngày)`]), lyDoVR ? lyDoVR[0] : (don.loai === 'viec_rieng' ? '__khac' : VIEC_RIENG[0][0]))}<option value="__khac"${don.loai === 'viec_rieng' && !lyDoVR ? ' selected' : ''}>Lý do khác (ghi bên cạnh)</option></select></div>
+      <div class="truong" data-lydo><label data-nhan-lydo>Lý do</label><input name="ly_do" maxlength="300" value="${esc(lyDoVR ? '' : don.ly_do || '')}"></div>
+      <div class="truong"><label>Địa điểm (nếu có)</label><input name="dia_diem" maxlength="200" value="${esc(don.dia_diem || '')}" placeholder="Ví dụ: Thành phố Hà Nội"></div>
+      <div class="truong"><label>Ngày viết đơn</label><input type="date" name="ngay_viet" value="${esc(don.ngay_viet || homNayIso)}"></div>
+      <div class="truong o-rong"><label>Kính gửi (mỗi dòng một nơi)</label><textarea name="kinh_gui" rows="2">${esc(don.kinh_gui || '')}</textarea></div>
+      <div class="truong"><label>Lãnh đạo phòng xác nhận</label><select name="xn">${oChon(ldp.map(c => [c.id, `${c.ho_ten} — ${c.chuc_vu || ''}`]), '', '(Không có ô xác nhận)')}</select></div>
+      <div class="truong"><label>Chức danh in ở ô xác nhận</label><input name="xn_cd" value="${esc(don.xac_nhan_chuc_danh || '')}"></div>
+      <div class="truong"><label>Lãnh đạo Ban duyệt</label><select name="duyet">${oChon(ldb.map(c => [c.id, `${c.ho_ten} — ${c.chuc_vu || ''}`]), '', '(Không có ô Lãnh đạo Ban)')}</select></div>
+      <div class="truong"><label>Chức danh in ở ô Lãnh đạo Ban (mỗi dòng một chức danh)</label><textarea name="duyet_cd" rows="2">${esc(don.duyet_chuc_danh || '')}</textarea></div>
+    </div>`,
+    sauKhiMo: form => {
+      const el = n => form.elements[n];
+      const cbHt = () => S.canBo.find(c => c.id === +el('can_bo_id').value);
+      // giá trị ban đầu cho đơn đã có
+      if (!moi) {
+        const xn = ldp.find(c => c.ho_ten === don.xac_nhan_ten); if (xn) el('xn').value = xn.id;
+        const dy = ldb.find(c => c.ho_ten === don.duyet_ten); if (dy) el('duyet').value = dy.id;
+      } else {
+        const md = ldb.find(c => String(c.id) === nhoDuyet) || ldb.find(c => hangChucVu(c.chuc_vu) >= 1) || ldb[0];
+        if (md) { el('duyet').value = md.id; el('duyet_cd').value = chucDanhDuyet(md); }
+      }
+      const doiCb = () => {
+        const cb = cbHt();
+        el('kinh_gui').value = macDinhKinhGui(cb);
+        const xn = macDinhXacNhan(cb);
+        el('xn').value = xn ? xn.id : '';
+        el('xn_cd').value = xn ? chucDanhXacNhan(xn) : '';
+        tinh();
+      };
+      const doiLoai = () => {
+        const l = el('loai').value;
+        form.querySelector('[data-vr]').hidden = l !== 'viec_rieng';
+        const khac = l !== 'viec_rieng' || el('vr').value === '__khac';
+        form.querySelector('[data-lydo]').hidden = !khac;
+        form.querySelector('[data-nhan-lydo]').textContent = l === 'phep' ? 'Mục đích nghỉ phép' : l === 'viec_rieng' ? 'Lý do khác' : 'Lý do';
+        el('ly_do').placeholder = l === 'phep' ? 'Để trống: "để giải quyết việc riêng"' : l === 'thai_san' ? 'Ví dụ: sinh con' : '';
+        tinh();
+      };
+      const tinh = async () => {
+        const tu = el('tu_ngay').value, den = el('den_ngay').value, o = $('dnTinh');
+        if (!tu || !den) { o.innerHTML = ''; return; }
+        if (den < tu) { o.innerHTML = '<p class="loi-chu">"Đến hết ngày" phải sau "Từ ngày".</p>'; return; }
+        await napLeKhoang(tu, den);
+        const lv = ngayLamViecTrong(tu, den, leDongBo), tong = cacNgay(tu, den).length;
+        let s = `<b>${lv.length} ngày làm việc</b>${tong > lv.length ? ` (bỏ qua ${tong - lv.length} ngày nghỉ cuối tuần, lễ)` : ''}, sẽ chấm <b>${LOAI_DON[el('loai').value].kh}</b> vào bảng chấm công.`;
+        const cb = cbHt();
+        if (cb && el('loai').value === 'phep') {
+          const nam = +tu.slice(0, 4);
+          if (S.ng.du && nam >= S.ng.du.namDau && nam <= S.ng.nam) {
+            const p = phepCua(cb, nam);
+            const daTinh = moi ? 0 : (S.ng.du.oTheoNguoi.get(cb.id) || []).filter(x => x.ky_hieu === 'P' && x.ngay >= don.tu_ngay && x.ngay <= don.den_ngay).length;
+            const con = p.conDuocDung(tu) + daTinh;
+            s += ` Phép năm ${nam}: được ${p.tieuChuan} ngày${p.ton ? `, tồn năm trước ${p.ton} ngày (dùng đến 31/3)` : ''}, còn <b>${con}</b> ngày.`;
+            if (lv.length > con) s += ` <span class="loi-chu">Vượt ${lv.length - con} ngày so với số phép còn lại.</span>`;
+          }
+        }
+        if (el('loai').value === 'viec_rieng' && el('vr').value !== '__khac') {
+          const gh = (VIEC_RIENG.find(v => v[0] === el('vr').value) || [])[1];
+          if (gh && lv.length > gh) s += ` <span class="loi-chu">Theo Điều 115 Bộ luật Lao động, trường hợp này được nghỉ ${gh} ngày.</span>`;
+        }
+        o.innerHTML = `<p class="goi-y-nho">${s}</p>`;
+      };
+      el('can_bo_id').addEventListener('change', doiCb);
+      el('loai').addEventListener('change', doiLoai);
+      el('vr').addEventListener('change', doiLoai);
+      el('tu_ngay').addEventListener('change', () => { if (el('den_ngay').value < el('tu_ngay').value) el('den_ngay').value = el('tu_ngay').value; tinh(); });
+      el('den_ngay').addEventListener('change', tinh);
+      el('xn').addEventListener('change', () => { const c = ldp.find(x => x.id === +el('xn').value); el('xn_cd').value = c ? chucDanhXacNhan(c) : ''; });
+      el('duyet').addEventListener('change', () => { const c = ldb.find(x => x.id === +el('duyet').value); el('duyet_cd').value = c ? chucDanhDuyet(c) : ''; });
+      if (moi && !el('kinh_gui').value) el('kinh_gui').value = macDinhKinhGui(cbHt());
+      doiLoai();
+    },
+    xuLy: async f => {
+      const g = n => f.elements[n].value.trim();
+      const cb = S.canBo.find(c => c.id === +g('can_bo_id'));
+      if (!cb) return 'Chọn cán bộ.';
+      const tu = g('tu_ngay'), den = g('den_ngay');
+      if (!tu || !den) return 'Chọn ngày nghỉ.';
+      if (den < tu) return '"Đến hết ngày" phải sau "Từ ngày".';
+      if (cacNgay(tu, den).length > 366) return 'Khoảng nghỉ dài quá một năm, kiểm tra lại ngày.';
+      await napLeKhoang(tu, den);
+      const lv = ngayLamViecTrong(tu, den, leDongBo);
+      if (!lv.length) return 'Khoảng ngày này không có ngày làm việc nào.';
+      const loai = g('loai');
+      const lyDo = loai === 'viec_rieng' && g('vr') !== '__khac' ? g('vr') : g('ly_do');
+      const xn = ldp.find(c => c.id === +g('xn')), dy = ldb.find(c => c.id === +g('duyet'));
+      try { if (dy) localStorage.setItem('cc_nguoi_duyet_don', String(dy.id)); } catch (e) {}
+      // Ngày đã chấm ký hiệu khác
+      const { data: cu, error: e0 } = await S.sb.from('cc_cham_cong').select('ngay, ky_hieu, don_id').eq('can_bo_id', cb.id).in('ngay', lv);
+      if (e0) return 'Không kiểm tra được bảng chấm công: ' + e0.message;
+      const kh = LOAI_DON[loai].kh;
+      const trung = (cu || []).filter(x => x.ky_hieu && x.ky_hieu !== kh && x.ky_hieu !== '+' && (moi || x.don_id !== don.id));
+      if (trung.length && !confirm(`Các ngày sau đã chấm ký hiệu khác:\n${trung.map(x => `${ngayVN(x.ngay)}: ${x.ky_hieu}`).join('\n')}\n\nGhi đè bằng ${kh}?`)) return 'Đã dừng, chưa lưu đơn.';
+      const du = { can_bo_id: cb.id, loai, tu_ngay: tu, den_ngay: den, so_ngay: lv.length, ly_do: lyDo || null, dia_diem: g('dia_diem') || null,
+        kinh_gui: g('kinh_gui') || null, ngay_viet: g('ngay_viet') || null,
+        xac_nhan_ten: xn ? xn.ho_ten : null, xac_nhan_chuc_danh: xn ? (g('xn_cd') || chucDanhXacNhan(xn)) : null, xac_nhan_tieu_de: xn ? tieuDeXacNhan(xn) : null,
+        duyet_ten: dy ? dy.ho_ten : null, duyet_chuc_danh: dy ? (g('duyet_cd') || chucDanhDuyet(dy)) : null };
+      let id = moi ? null : don.id;
+      if (moi) {
+        const { data, error } = await S.sb.from('cc_don_nghi').insert(du).select('*').single();
+        if (error) return 'Không lưu được đơn: ' + error.message;
+        id = data.id; Object.assign(du, data);
+      } else {
+        const { error: e1 } = await S.sb.from('cc_cham_cong').update({ ky_hieu: null, don_id: null }).eq('don_id', id);
+        if (e1) return 'Không xóa được ô chấm công cũ của đơn: ' + e1.message;
+        const { error } = await S.sb.from('cc_don_nghi').update(du).eq('id', id);
+        if (error) return 'Không lưu được đơn: ' + error.message;
+        du.id = id;
+      }
+      const dong = lv.map(ngay => ({ can_bo_id: cb.id, ngay, ky_hieu: kh, don_id: id, noi_cong_tac: null, noi_dung_cong_tac: null }));
+      const { error: e2 } = await S.sb.from('cc_cham_cong').upsert(dong, { onConflict: 'can_bo_id,ngay' });
+      if (e2) return 'Đã lưu đơn nhưng chưa điền được bảng chấm công: ' + e2.message;
+      return { ...du, id };
+    },
+  });
+  if (!kq) return;
+  thongBao(moi ? `Đã lưu đơn và chấm ${LOAI_DON[kq.loai].kh} vào bảng chấm công.` : 'Đã cập nhật đơn và bảng chấm công.');
+  if (moi) await taiWordDon(kq);
+  await taiThang();
+}
+
+async function xoaDon(d) {
+  const cb = S.canBo.find(c => c.id === d.can_bo_id);
+  if (!confirm(`Xóa đơn ${LOAI_DON[d.loai]?.ten.toLowerCase()} của ${cb ? cb.ho_ten : ''} (${ngayVN(d.tu_ngay)} – ${ngayVN(d.den_ngay)})?\nCác ô ${LOAI_DON[d.loai]?.kh} do đơn này điền trên bảng chấm công cũng được xóa.`)) return;
+  const { error: e1 } = await S.sb.from('cc_cham_cong').update({ ky_hieu: null, don_id: null }).eq('don_id', d.id);
+  if (e1) return thongBao('Không xóa được ô chấm công: ' + e1.message, true);
+  const { error } = await S.sb.from('cc_don_nghi').delete().eq('id', d.id);
+  if (error) return thongBao('Không xóa được đơn: ' + error.message, true);
+  thongBao('Đã xóa đơn.');
+  await taiThang();
+}
+
+function noiDungDon(d, cb) {
+  const loai = LOAI_DON[d.loai];
+  const kg = String(d.kinh_gui || macDinhKinhGui(cb)).split('\n').map(x => x.trim()).filter(Boolean);
+  const deNghi = kg.map(x => x.replace(/^[-–•]\s*/, '').replace(/[.,;]+$/, '')).join(', ').replace(/, Lãnh đạo /g, ', ');
+  const ly = String(d.ly_do || '').trim().replace(/[.]+$/, '');
+  const so = +d.so_ngay;
+  const tg = d.tu_ngay === d.den_ngay ? `Thời gian nghỉ: Ngày ${ngayVNGon(d.tu_ngay)} (${hai(so)} ngày làm việc).`
+    : `Thời gian nghỉ: Từ ngày ${ngayVNGon(d.tu_ngay)} đến hết ngày ${ngayVNGon(d.den_ngay)} (${hai(so)} ngày làm việc).`;
+  const dn = `Tôi viết đơn này kính đề nghị ${deNghi} tạo điều kiện giải quyết cho tôi`;
+  const doan = {
+    phep: ['Căn cứ Bộ luật Lao động quy định về chế độ nghỉ phép hằng năm của cán bộ, công chức, viên chức,', `${dn} nghỉ phép năm ${d.tu_ngay.slice(0, 4)} ${ly ? (/^để\s/i.test(ly) ? ly : 'để ' + ly) : 'để giải quyết việc riêng'}.`],
+    viec_rieng: ['Căn cứ Điều 115 Bộ luật Lao động năm 2019 về nghỉ việc riêng,', `${dn} nghỉ việc riêng có hưởng lương. Lý do: ${ly || '...'}.`],
+    khong_luong: ['Căn cứ khoản 3 Điều 115 Bộ luật Lao động năm 2019 về nghỉ không hưởng lương,', `${dn} nghỉ không hưởng lương. Lý do: ${ly || '...'}.`],
+    om: ['Căn cứ Luật Bảo hiểm xã hội về chế độ ốm đau,', `${dn} nghỉ ốm${ly ? '. Lý do: ' + ly : ''}.`],
+    con_om: ['Căn cứ Luật Bảo hiểm xã hội về chế độ ốm đau,', `${dn} nghỉ để chăm sóc con ốm${ly ? '. Lý do: ' + ly : ''}.`],
+    thai_san: ['Căn cứ Luật Bảo hiểm xã hội về chế độ thai sản,', `${dn} nghỉ thai sản theo chế độ${ly ? '. Lý do: ' + ly : ''}.`],
+  }[d.loai];
+  return {
+    tieuDe: loai.tieuDe, kinhGui: kg, hoTen: cb.ho_ten, chucVuDonVi: chucVuDonVi(cb, S.caiDat.ten_don_vi),
+    cacDoan: [...doan, tg, ...(d.dia_diem ? [`Địa điểm: ${String(d.dia_diem).replace(/[.]+$/, '')}.`] : [])],
+    diaDanh: S.caiDat.dia_danh || 'Tuyên Quang', ngayViet: d.ngay_viet,
+    xacNhan: d.xac_nhan_ten ? { tieuDe: d.xac_nhan_tieu_de || 'XÁC NHẬN CỦA LÃNH ĐẠO PHÒNG', chucDanh: d.xac_nhan_chuc_danh || '', ten: d.xac_nhan_ten } : null,
+    duyet: d.duyet_ten ? { dongs: String(d.duyet_chuc_danh || '').split('\n').map(x => x.trim()).filter(Boolean), ten: d.duyet_ten } : null,
+  };
+}
+
+async function taiWordDon(d) {
+  if (!window.JSZip) return thongBao('Chưa tải được thư viện tạo file Word. Kiểm tra mạng rồi tải lại trang.', true);
+  const cb = S.canBo.find(c => c.id === d.can_bo_id);
+  if (!cb) return thongBao('Không tìm thấy cán bộ của đơn này.', true);
+  const blob = await taoDonWord(JSZip, noiDungDon(d, cb));
+  const tenTep = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '_');
+  taiTep(blob, `Don_${tenTep(LOAI_DON[d.loai].ten)}_${tenTep(cb.ho_ten)}_${d.tu_ngay.replace(/-/g, '')}.docx`);
+}
+function taiTep(blob, ten) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = ten;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* --- Tổng hợp --- */
+function soLieuNghi(cb) {
+  const nam = S.ng.nam, ky = S.ng.ky;
+  const trongKy = s => s.startsWith(nam + '-') && (ky === 'nam' || s.slice(5, 7) === hai(ky));
+  const o = (S.ng.du.oTheoNguoi.get(cb.id) || []).filter(x => trongKy(x.ngay));
+  const dem = (...k) => o.filter(x => k.includes(x.ky_hieu)).length;
+  return { p: phepCua(cb, nam), pKy: dem('P'), r: dem('R'), no: dem('No'), om: dem('Ô', 'Cô'), ts: dem('TS') };
+}
+
+function veTongNghi() {
+  const nam = S.ng.nam, ky = S.ng.ky;
+  const ds = S.canBo.filter(c => c.dang_lam_viec || (S.ng.du.oTheoNguoi.get(c.id) || []).some(x => x.ngay.startsWith(nam + '-')));
+  let h = `<div class="the"><div class="dong-dau"><div class="hang-nut" style="margin:0">
+      <label class="chu-nho" for="ngKy">Kỳ tính số ngày nghỉ</label><select id="ngKy" class="o-chon-nho"><option value="nam"${ky === 'nam' ? ' selected' : ''}>Cả năm ${nam}</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${String(ky) === String(i + 1) ? ' selected' : ''}>Tháng ${i + 1}/${nam}</option>`).join('')}</select></div>
+      <button type="button" class="nut chinh" id="nutXuatNghi">Xuất Excel cho kế toán</button></div>
+    <p class="chu-nho" style="margin:8px 0 10px">Số ngày đếm theo ký hiệu trên bảng chấm công (kể cả ô chấm tay, không qua đơn). Cột phép năm luôn tính cả năm; các cột còn lại tính theo kỳ đã chọn.</p>
+    <div class="cuon-ngang"><table class="bang bang-tong"><thead><tr><th rowspan="2">TT</th><th rowspan="2">Họ và tên</th><th colspan="4" class="giua">Phép năm ${nam}</th><th colspan="5" class="giua">Số ngày nghỉ ${ky === 'nam' ? 'cả năm' : 'tháng ' + ky}</th></tr>
+      <tr><th class="so">Được nghỉ</th><th class="so">Tồn năm trước</th><th class="so">Đã nghỉ</th><th class="so">Còn lại</th><th class="so">Phép (P)</th><th class="so">Việc riêng (R)</th><th class="so">Không lương (No)</th><th class="so">Ốm, con ốm</th><th class="so">Thai sản</th></tr></thead><tbody>`;
+  let dv = null, tt = 0;
+  const tong = [0, 0, 0, 0, 0];
+  ds.forEach(cb => {
+    if (cb.don_vi !== dv) { dv = cb.don_vi; h += `<tr class="nhom-phong"><td colspan="11">${esc(dv || 'Chưa xếp phòng')}</td></tr>`; }
+    const s = soLieuNghi(cb), p = s.p;
+    [s.pKy, s.r, s.no, s.om, s.ts].forEach((v, i) => { tong[i] += v; });
+    h += `<tr><td class="so">${++tt}</td><td><b>${esc(cb.ho_ten)}</b><div class="chu-nho">${esc(cb.chuc_vu || '')}</div></td>
+      ${p ? `<td class="so" title="${esc(p.ghiTieuChuan)}">${p.tieuChuan}</td><td class="so" title="${p.ton ? `Đã dùng ${p.dungTon}, hết hạn ${p.tonHetHan}` : ''}">${p.ton || ''}</td>
+      <td class="so" title="${p.daNghiTruoc ? `Gồm ${p.daNghiTruoc} ngày nghỉ trước khi dùng phần mềm` : ''}">${p.dungNamNay + p.dungTon || ''}</td><td class="so"><b class="${p.conLai < 0 ? 'loi-chu' : ''}">${p.conLai}</b></td>`
+      : '<td colspan="4" class="chu-nho">Trước năm bắt đầu theo dõi</td>'}
+      <td class="so">${s.pKy || ''}</td><td class="so">${s.r || ''}</td><td class="so">${s.no || ''}</td><td class="so">${s.om || ''}</td><td class="so">${s.ts || ''}</td></tr>`;
+  });
+  h += `</tbody><tfoot><tr><td></td><td><b>Cộng</b></td><td colspan="4"></td>${tong.map(v => `<td class="so"><b>${v || ''}</b></td>`).join('')}</tr></tfoot></table></div></div>`;
+  $('ngThan').innerHTML = h;
+  $('ngKy').addEventListener('change', e => { S.ng.ky = e.target.value; veTongNghi(); });
+  $('nutXuatNghi').addEventListener('click', () => xuatExcelNghi(ds));
+}
+
+async function xuatExcelNghi(ds) {
+  if (!window.ExcelJS) return thongBao('Chưa tải được thư viện Excel.', true);
+  const nam = S.ng.nam, ky = S.ng.ky, cd = S.caiDat;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(`Nghỉ ${ky === 'nam' ? nam : 'T' + ky + '-' + nam}`, { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const F = (b, sz = 12, i = false) => ({ name: 'Times New Roman', size: sz, bold: b, italic: i });
+  const vien = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+  [5, 26, 22, 10, 10, 10, 10, 10, 11, 11, 10, 10].forEach((w, i) => ws.getColumn(i + 1).width = w);
+  const o = (r, c, v, f = {}) => { const x = ws.getCell(r, c); if (v !== '' && v !== null && v !== undefined) x.value = v; x.font = F(!!f.b, f.sz || 11, !!f.i); x.alignment = { horizontal: f.h || 'center', vertical: 'middle', wrapText: true }; if (f.v) x.border = vien; return x; };
+  const gop = (r1, c1, r2, c2, v, f) => { ws.mergeCells(r1, c1, r2, c2); return o(r1, c1, v, f); };
+  gop(1, 1, 1, 6, `Đơn vị: ${cd.ten_don_vi || ''}`, { b: true, h: 'left' });
+  gop(3, 1, 3, 12, 'TỔNG HỢP TÌNH HÌNH NGHỈ PHÉP, NGHỈ VIỆC RIÊNG VÀ CÁC CHẾ ĐỘ NGHỈ KHÁC', { b: true, sz: 14 });
+  gop(4, 1, 4, 12, ky === 'nam' ? `Năm ${nam}` : `Tháng ${ky} năm ${nam}`, { i: true, sz: 12 });
+  gop(6, 1, 7, 1, 'TT', { b: true, v: true }); gop(6, 2, 7, 2, 'Họ và tên', { b: true, v: true }); gop(6, 3, 7, 3, 'Chức vụ', { b: true, v: true });
+  gop(6, 4, 6, 7, `Phép năm ${nam}`, { b: true, v: true }); gop(6, 8, 6, 12, `Số ngày nghỉ ${ky === 'nam' ? 'cả năm' : 'trong tháng'}`, { b: true, v: true });
+  ['Được nghỉ', 'Tồn năm trước', 'Đã nghỉ', 'Còn lại', 'Nghỉ phép (P)', 'Việc riêng (R)', 'Không lương (No)', 'Ốm, con ốm (Ô, Cô)', 'Thai sản (TS)'].forEach((t, i) => o(7, 4 + i, t, { b: true, v: true, sz: 10 }));
+  ws.getRow(7).height = 42;
+  let r = 8, dv = null, tt = 0;
+  ds.forEach(cb => {
+    if (cb.don_vi !== dv) { dv = cb.don_vi; gop(r, 1, r, 12, dv || 'Chưa xếp phòng', { b: true, h: 'left', v: true }); r++; }
+    const s = soLieuNghi(cb), p = s.p;
+    [++tt, cb.ho_ten, cb.chuc_vu || '', p ? p.tieuChuan : '', p ? (p.ton || '') : '', p ? (p.dungNamNay + p.dungTon || '') : '', p ? p.conLai : '', s.pKy || '', s.r || '', s.no || '', s.om || '', s.ts || '']
+      .forEach((v, i) => o(r, i + 1, v, { v: true, h: i === 1 || i === 2 ? 'left' : 'center' }));
+    r++;
+  });
+  r += 1;
+  const [y, m, d] = isoD(new Date()).split('-');
+  gop(r, 8, r, 12, `${cd.dia_danh || 'Tuyên Quang'}, ngày ${+d} tháng ${+m} năm ${y}`, { i: true });
+  gop(r + 1, 1, r + 1, 4, 'NGƯỜI LẬP BIỂU', { b: true }); gop(r + 1, 8, r + 1, 12, 'LÃNH ĐẠO VĂN PHÒNG', { b: true });
+  gop(r + 6, 1, r + 6, 4, S.hoTen || '', { b: true });
+  const buf = await wb.xlsx.writeBuffer();
+  taiTep(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `TongHop_NgayNghi_${ky === 'nam' ? nam : 'T' + hai(ky) + '_' + nam}.xlsx`);
+}
+
+/* --- Số liệu đầu kỳ --- */
+function veDauKy() {
+  const nam = S.ng.nam, du = S.ng.du;
+  const ds = S.canBo.filter(c => c.dang_lam_viec);
+  let h = `<div class="the"><p class="mo-ta">Nhập khi cần điều chỉnh số liệu phép năm ${nam}: số ngày đã nghỉ trước khi dùng phần mềm (năm bắt đầu theo dõi là ${du.namDau}), số ngày tồn năm trước (để trống thì phần mềm tự tính), hoặc số ngày được nghỉ khác với cách tính 12 + thâm niên. Ô để trống là dùng số tự tính (số mờ).</p>
+    <div class="cuon-ngang"><table class="bang bang-ctp"><thead><tr><th>Họ và tên</th><th>Ngày tuyển dụng</th><th class="so">Được nghỉ</th><th class="so">Tồn năm trước</th><th class="so">Đã nghỉ trước khi dùng phần mềm</th><th>Ghi chú</th></tr></thead><tbody>`;
+  let dv = null;
+  ds.forEach(cb => {
+    if (cb.don_vi !== dv) { dv = cb.don_vi; h += `<tr class="nhom-phong"><td colspan="6">${esc(dv || 'Chưa xếp phòng')}</td></tr>`; }
+    const dk = du.dkMap.get(`${nam}|${cb.id}`) || {};
+    const tc = tieuChuanPhep(cb, nam, null);
+    const truoc = nam > du.namDau ? phepCua(cb, nam - 1) : null;
+    const v = x => x === null || x === undefined ? '' : String(x).replace('.', ',');
+    h += `<tr data-dk="${cb.id}"><td><b>${esc(cb.ho_ten)}</b></td><td>${cb.ngay_tuyen_dung ? ngayVN(cb.ngay_tuyen_dung) : '<span class="chu-nho">Chưa có</span>'}</td>
+      <td><input class="tien" data-k="tieu_chuan" value="${v(dk.tieu_chuan)}" placeholder="${tc.so}" title="${esc(tc.ghi)}"></td>
+      <td><input class="tien" data-k="ton_nam_truoc" value="${v(dk.ton_nam_truoc)}" placeholder="${truoc ? Math.max(0, truoc.conLai) : 0}"></td>
+      <td><input class="tien" data-k="da_nghi" value="${v(dk.da_nghi)}" placeholder="0"${nam === du.namDau ? '' : ' disabled title="Chỉ nhập cho năm bắt đầu theo dõi"'}></td>
+      <td><input data-k="ghi_chu" value="${esc(dk.ghi_chu || '')}" style="width:100%"></td></tr>`;
+  });
+  h += `</tbody></table></div><div class="hang-nut"><button type="button" class="nut chinh" id="nutLuuDauKy">Lưu số liệu đầu kỳ</button></div></div>`;
+  $('ngThan').innerHTML = h;
+  $('nutLuuDauKy').addEventListener('click', async e => {
+    const so = s => { s = String(s).trim().replace(',', '.'); if (s === '') return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+    const dong = [];
+    for (const tr of $('ngThan').querySelectorAll('tr[data-dk]')) {
+      const g = k => tr.querySelector(`[data-k="${k}"]`).value;
+      const x = { nam, can_bo_id: +tr.dataset.dk, tieu_chuan: so(g('tieu_chuan')), ton_nam_truoc: so(g('ton_nam_truoc')), da_nghi: so(g('da_nghi')), ghi_chu: g('ghi_chu').trim() || null };
+      if ([x.tieu_chuan, x.ton_nam_truoc, x.da_nghi].some(n => Number.isNaN(n))) return thongBao('Có ô số không hợp lệ.', true);
+      dong.push(x);
+    }
+    e.target.disabled = true;
+    const { error } = await S.sb.from('cc_phep_dau_ky').upsert(dong, { onConflict: 'nam,can_bo_id' });
+    e.target.disabled = false;
+    if (error) return thongBao('Không lưu được: ' + error.message, true);
+    thongBao('Đã lưu số liệu đầu kỳ.');
+    await moTabNghi();
+  });
+}
+
+/* ---------- Tab Lịch công tác lãnh đạo Ban ---------- */
+S.lich = { ds: [], ban: null };
+const BUOI = ['Buổi sáng', 'Buổi chiều', 'Cả ngày', 'Buổi tối'];
+const THU_LICH = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
+const linkLich = () => new URL('lich.html', location.href.split('#')[0]).href;
+
+async function moTabLich() {
+  $('vungLich').innerHTML = '<div class="dang-tai">Đang tải lịch công tác...</div>';
+  const { data, error } = await S.sb.from('cc_lich_tuan').select('*').order('tu_ngay', { ascending: false }).limit(40);
+  if (error) { $('vungLich').innerHTML = `<div class="the"><p class="loi">Không tải được lịch: ${esc(error.message)}. Nếu chưa chạy file capnhat_nghiphep_lich.sql thì chạy trong SQL Editor rồi tải lại trang.</p></div>`; return; }
+  S.lich.ds = data || [];
+  if (S.lich.ban) return veSuaLich();
+  veDsLich();
+}
+
+function veDsLich() {
+  const link = linkLich();
+  let h = `<div class="the"><div class="dong-dau"><div>
+      <h2>Lịch công tác tuần của lãnh đạo Ban</h2>
+      <p class="mo-ta">Tải file Word lịch tuần (đúng mẫu Văn phòng đang soạn) lên, phần mềm tự đọc ra từng dòng. Kiểm tra, sửa nếu cần rồi bấm Lưu và công bố. Tuần đã công bố hiện trên trang công khai, ai có đường link cũng xem được, mở trên TV hay điện thoại đều được.</p>
+      <p class="chu-nho">Trang công khai: <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a> <button type="button" class="nut phu nho" id="nutChepLink">Chép link</button></p>
+    </div><div class="hang-nut" style="margin:0"><label class="nut chinh" style="cursor:pointer">Tải lịch tuần (.docx)<input type="file" id="tepLich" accept=".docx" hidden></label>
+      <button type="button" class="nut phu" id="nutTuanTrong">Tạo tuần trống</button></div></div></div>
+    <div class="the">`;
+  if (!S.lich.ds.length) h += '<p class="chu-nho">Chưa có lịch tuần nào.</p>';
+  else h += `<table class="bang"><thead><tr><th>Tuần</th><th>Thời gian</th><th>Trạng thái</th><th>Cập nhật</th><th></th></tr></thead><tbody>${S.lich.ds.map(t => `<tr>
+      <td><b>Tuần ${t.tuan ?? '?'}</b></td><td>${ngayVN(t.tu_ngay)} – ${ngayVN(t.den_ngay)}</td>
+      <td>${t.cong_bo ? '<span class="nhan-loai lam_bu">Đã công bố</span>' : '<span class="nhan-loai nghi_bu">Chưa công bố</span>'}</td>
+      <td class="chu-nho">${t.cap_nhat_boi ? esc(t.cap_nhat_boi) + ', ' : ''}${new Date(t.cap_nhat_luc).toLocaleString('vi-VN')}</td>
+      <td><div class="hang-nut" style="margin:0;flex-wrap:nowrap"><button type="button" class="nut phu nho" data-sua-lich="${t.id}">Xem, sửa</button>
+        <button type="button" class="nut ${t.cong_bo ? 'phu' : 'chinh'} nho" data-cong-bo="${t.id}">${t.cong_bo ? 'Gỡ công bố' : 'Công bố'}</button>
+        <button type="button" class="nut xoa nho" data-xoa-lich="${t.id}">Xóa</button></div></td></tr>`).join('')}</tbody></table>`;
+  h += '</div>';
+  $('vungLich').innerHTML = h;
+  $('nutChepLink').addEventListener('click', () => { navigator.clipboard?.writeText(link).then(() => thongBao('Đã chép link trang lịch công tác.'), () => prompt('Chép link này:', link)); });
+  $('tepLich').addEventListener('change', e => { const f = e.target.files[0]; if (f) docTepLich(f); e.target.value = ''; });
+  $('nutTuanTrong').addEventListener('click', taoTuanTrong);
+  $('vungLich').querySelectorAll('[data-sua-lich]').forEach(b => b.addEventListener('click', () => moSuaLich(+b.dataset.suaLich)));
+  $('vungLich').querySelectorAll('[data-cong-bo]').forEach(b => b.addEventListener('click', async () => {
+    const t = S.lich.ds.find(x => x.id === +b.dataset.congBo);
+    const { error } = await S.sb.from('cc_lich_tuan').update({ cong_bo: !t.cong_bo, cap_nhat_luc: new Date().toISOString(), cap_nhat_boi: S.email }).eq('id', t.id);
+    if (error) return thongBao('Không cập nhật được: ' + error.message, true);
+    thongBao(t.cong_bo ? 'Đã gỡ khỏi trang công khai.' : 'Đã công bố lên trang công khai.');
+    moTabLich();
+  }));
+  $('vungLich').querySelectorAll('[data-xoa-lich]').forEach(b => b.addEventListener('click', async () => {
+    const t = S.lich.ds.find(x => x.id === +b.dataset.xoaLich);
+    if (!confirm(`Xóa lịch tuần ${t.tuan ?? ''} (${ngayVN(t.tu_ngay)} – ${ngayVN(t.den_ngay)})?`)) return;
+    const { error } = await S.sb.from('cc_lich_tuan').delete().eq('id', t.id);
+    if (error) return thongBao('Không xóa được: ' + error.message, true);
+    thongBao('Đã xóa.'); moTabLich();
+  }));
+}
+
+function soTuanISO(iso) {
+  const d = tuIso(iso); d.setHours(12);
+  d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
+  const n1 = new Date(d.getFullYear(), 0, 4);
+  return 1 + Math.round(((d - n1) / 864e5 - 3 + (n1.getDay() + 6) % 7) / 7);
+}
+
+async function docTepLich(tep) {
+  if (!window.JSZip) return thongBao('Chưa tải được thư viện đọc file Word.', true);
+  try {
+    const z = await JSZip.loadAsync(tep);
+    const f = z.file('word/document.xml');
+    if (!f) return thongBao('File này không phải file Word (.docx).', true);
+    const kq = docLichTuan(await f.async('string'), DOMParser);
+    if (!kq.muc.length) return thongBao('Không đọc được dòng lịch nào. ' + kq.canhBao.join(' '), true);
+    S.lich.ban = { id: null, tuan: kq.tuan || soTuanISO(kq.tuNgay), tu_ngay: kq.tuNgay, den_ngay: kq.denNgay, ngay_van_ban: kq.ngayVanBan,
+      nguoi_ky: kq.nguoiKy, chuc_danh_ky: kq.chucDanhKy, cong_bo: false, muc: kq.muc, canhBao: kq.canhBao, tuTep: tep.name };
+    const cu = S.lich.ds.find(t => t.tu_ngay === kq.tuNgay);
+    if (cu) { S.lich.ban.id = cu.id; S.lich.ban.cong_bo = cu.cong_bo; S.lich.ban.canhBao.push(`Tuần này đã có lịch, lưu sẽ thay toàn bộ lịch cũ bằng nội dung file vừa tải.`); }
+    veSuaLich();
+  } catch (e) { console.error(e); thongBao('Không đọc được file: ' + e.message, true); }
+}
+
+function taoTuanTrong() {
+  const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); // thứ Hai tới
+  const tu = isoD(d); d.setDate(d.getDate() + 4);
+  const ld = dsLanhDaoBan().sort(soSanhCanBo).map(c => `Đồng chí ${c.ho_ten}, ${c.chuc_vu || ''}`.replace(/, $/, ''));
+  const muc = [];
+  cacNgay(tu, isoD(d)).forEach(ngay => ld.forEach(l => muc.push({ ngay, lanh_dao: l, buoi: 'Cả ngày', noi_dung: '', dia_diem: '', chuan_bi: '' })));
+  S.lich.ban = { id: null, tuan: soTuanISO(tu), tu_ngay: tu, den_ngay: isoD(d), muc, canhBao: [], cong_bo: false, nguoi_ky: '', chuc_danh_ky: '' };
+  veSuaLich();
+}
+
+async function moSuaLich(id) {
+  const t = S.lich.ds.find(x => x.id === id);
+  const { data, error } = await S.sb.from('cc_lich_muc').select('*').eq('lich_id', id).order('ngay').order('thu_tu');
+  if (error) return thongBao('Không tải được lịch: ' + error.message, true);
+  S.lich.ban = { ...t, muc: data || [], canhBao: [] };
+  veSuaLich();
+}
+
+function veSuaLich() {
+  const b = S.lich.ban;
+  const ngays = cacNgay(b.tu_ngay, b.den_ngay);
+  const ld = [...new Set([...dsLanhDaoBan().sort(soSanhCanBo).map(c => `Đồng chí ${c.ho_ten}, ${c.chuc_vu || ''}`), ...b.muc.map(m => m.lanh_dao)])];
+  let h = `<div class="the"><div class="dong-dau"><div>
+      <h2>${b.id ? 'Sửa' : 'Kiểm tra'} lịch công tác tuần ${b.tuan ?? ''}</h2>
+      <p class="mo-ta">${b.tuTep ? `Đọc từ file <b>${esc(b.tuTep)}</b>: ${b.muc.length} dòng. ` : ''}Sửa trực tiếp trong bảng. Ô Lãnh đạo để trống thì hiểu là cùng người ở dòng trên.</p>
+      ${b.canhBao.length ? `<p class="loi-chu">${b.canhBao.map(esc).join('<br>')}</p>` : ''}
+    </div><div class="hang-nut" style="margin:0"><button type="button" class="nut phu" id="nutHuyLich">Quay lại</button>
+      <button type="button" class="nut phu" id="nutLuuLich">Lưu</button><button type="button" class="nut chinh" id="nutLuuCB">Lưu và công bố</button></div></div>
+    <div class="luoi-form">
+      <div class="truong"><label>Tuần số</label><input id="lTuan" type="number" value="${b.tuan ?? ''}"></div>
+      <div class="truong"><label>Từ ngày</label><input id="lTu" type="date" value="${b.tu_ngay}"></div>
+      <div class="truong"><label>Đến ngày</label><input id="lDen" type="date" value="${b.den_ngay}"></div>
+      <div class="truong"><label>Người ký</label><input id="lNguoiKy" value="${esc(b.nguoi_ky || '')}"></div>
+    </div></div>
+    <datalist id="dsBuoi">${BUOI.map(x => `<option value="${x}">`).join('')}</datalist>
+    <datalist id="dsLanhDaoLich">${ld.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+  ngays.forEach(ngay => {
+    const dong = b.muc.filter(m => m.ngay === ngay);
+    const [y, mo, d] = ngay.split('-').map(Number);
+    h += `<div class="the lich-ngay" data-ngay="${ngay}"><div class="dong-dau"><h2>${THU_LICH[new Date(y, mo - 1, d).getDay()]} (${d}/${mo}/${y})</h2>
+      <button type="button" class="nut phu nho" data-them-dong="${ngay}">Thêm dòng</button></div>
+      <div class="cuon-ngang"><table class="bang bang-lich"><thead><tr><th style="width:21%">Lãnh đạo Ban</th><th style="width:11%">Thời gian</th><th>Nội dung công tác</th><th style="width:15%">Địa điểm</th><th style="width:15%">Phân công chuẩn bị</th><th style="width:36px"></th></tr></thead><tbody>
+      ${dong.map(m => dongLich(m)).join('') || ''}</tbody></table></div></div>`;
+  });
+  $('vungLich').innerHTML = h;
+  const vung = $('vungLich');
+  vung.querySelectorAll('[data-them-dong]').forEach(n => n.addEventListener('click', () => {
+    const tb = vung.querySelector(`.lich-ngay[data-ngay="${n.dataset.themDong}"] tbody`);
+    tb.insertAdjacentHTML('beforeend', dongLich({ lanh_dao: '', buoi: 'Cả ngày', noi_dung: '', dia_diem: '', chuan_bi: '' }));
+    ganXoaDong();
+  }));
+  const ganXoaDong = () => vung.querySelectorAll('[data-xoa-dong]').forEach(n => { n.onclick = () => n.closest('tr').remove(); });
+  ganXoaDong();
+  $('nutHuyLich').addEventListener('click', () => { if (confirm('Bỏ các thay đổi chưa lưu?')) { S.lich.ban = null; veDsLich(); } });
+  $('lTu').addEventListener('change', () => { thuThapLich(); S.lich.ban.tu_ngay = $('lTu').value; veSuaLich(); });
+  $('lDen').addEventListener('change', () => { thuThapLich(); S.lich.ban.den_ngay = $('lDen').value; veSuaLich(); });
+  $('nutLuuLich').addEventListener('click', () => luuLich(false));
+  $('nutLuuCB').addEventListener('click', () => luuLich(true));
+}
+function dongLich(m) {
+  const buoi = BUOI.includes(m.buoi) || !m.buoi ? m.buoi : m.buoi;
+  return `<tr><td><input data-c="lanh_dao" list="dsLanhDaoLich" value="${esc(m.lanh_dao || '')}"></td>
+    <td><input data-c="buoi" list="dsBuoi" value="${esc(buoi || '')}"></td>
+    <td><textarea data-c="noi_dung" rows="${Math.min(6, Math.max(2, Math.ceil(String(m.noi_dung || '').length / 75)))}">${esc(m.noi_dung || '')}</textarea></td>
+    <td><input data-c="dia_diem" value="${esc(m.dia_diem || '')}"></td>
+    <td><input data-c="chuan_bi" value="${esc(m.chuan_bi || '')}"></td>
+    <td><button type="button" class="nut xoa nho" data-xoa-dong title="Xóa dòng">✕</button></td></tr>`;
+}
+function thuThapLich() {
+  const b = S.lich.ban, muc = [];
+  $('vungLich').querySelectorAll('.lich-ngay').forEach(the => {
+    let truoc = '';
+    the.querySelectorAll('tbody tr').forEach(tr => {
+      const g = c => tr.querySelector(`[data-c="${c}"]`).value.trim();
+      const ld = g('lanh_dao') || truoc;
+      truoc = ld;
+      if (!ld && !g('noi_dung')) return;
+      muc.push({ ngay: the.dataset.ngay, lanh_dao: ld, buoi: g('buoi'), noi_dung: g('noi_dung'), dia_diem: g('dia_diem'), chuan_bi: g('chuan_bi') });
+    });
+  });
+  b.muc = muc;
+  b.tuan = +$('lTuan').value || null;
+  b.nguoi_ky = $('lNguoiKy').value.trim();
+  return b;
+}
+async function luuLich(congBo) {
+  const b = thuThapLich();
+  b.tu_ngay = $('lTu').value; b.den_ngay = $('lDen').value;
+  if (!b.tu_ngay || !b.den_ngay || b.den_ngay < b.tu_ngay) return thongBao('Kiểm tra lại từ ngày, đến ngày.', true);
+  if (!b.muc.length) return thongBao('Lịch chưa có dòng nào.', true);
+  if (!b.muc.every(m => m.lanh_dao)) return thongBao('Có dòng chưa ghi lãnh đạo.', true);
+  const tuan = { tuan: b.tuan, tu_ngay: b.tu_ngay, den_ngay: b.den_ngay, ngay_van_ban: b.ngay_van_ban || null, nguoi_ky: b.nguoi_ky || null,
+    chuc_danh_ky: b.chuc_danh_ky || null, cong_bo: congBo ? true : !!b.cong_bo, cap_nhat_luc: new Date().toISOString(), cap_nhat_boi: S.email };
+  let id = b.id;
+  if (!id) { const cu = S.lich.ds.find(t => t.tu_ngay === b.tu_ngay); if (cu) id = cu.id; }
+  const { data, error } = id ? await S.sb.from('cc_lich_tuan').update(tuan).eq('id', id).select('id').single()
+    : await S.sb.from('cc_lich_tuan').insert(tuan).select('id').single();
+  if (error) return thongBao('Không lưu được lịch: ' + (/duplicate|unique/i.test(error.message) ? 'đã có lịch khác bắt đầu cùng ngày.' : error.message), true);
+  id = data.id;
+  const { error: e1 } = await S.sb.from('cc_lich_muc').delete().eq('lich_id', id);
+  if (e1) return thongBao('Không cập nhật được các dòng lịch: ' + e1.message, true);
+  const muc = b.muc.filter(m => m.ngay >= b.tu_ngay && m.ngay <= b.den_ngay).map((m, i) => ({ lich_id: id, ngay: m.ngay, lanh_dao: m.lanh_dao, buoi: m.buoi || null, noi_dung: m.noi_dung || null, dia_diem: m.dia_diem || null, chuan_bi: m.chuan_bi || null, thu_tu: i }));
+  const { error: e2 } = await S.sb.from('cc_lich_muc').insert(muc);
+  if (e2) return thongBao('Không lưu được các dòng lịch: ' + e2.message, true);
+  thongBao(tuan.cong_bo ? 'Đã lưu và công bố lịch tuần.' : 'Đã lưu lịch tuần (chưa công bố).');
+  S.lich.ban = null;
+  moTabLich();
+}
+
 /* ---------- Tab Ngày lễ ---------- */
 function veNgayLe() {
   const y = S.nam;
@@ -1863,60 +2752,183 @@ function veNgayLe() {
   }));
 }
 
+/* ---------- Hộp thoại dùng chung ---------- */
+// xuLy(form) trả về chuỗi = báo lỗi, giữ hộp thoại; trả về giá trị khác = đóng và trả về giá trị đó
+function moHop({ tieuDe, moTa = '', noiDung = '', nutChinh = 'Lưu', nutPhu = 'Hủy', rong = false, xuLy, sauKhiMo }) {
+  return new Promise(res => {
+    const dlg = document.createElement('dialog');
+    dlg.className = rong ? 'rong' : '';
+    dlg.innerHTML = `<form class="hop" novalidate><h3>${esc(tieuDe)}</h3>${moTa ? `<p class="mo-ta">${moTa}</p>` : ''}
+      <div class="hop-than">${noiDung}</div><div class="loi" data-loi role="alert"></div>
+      <div class="cuoi">${nutPhu ? `<button class="nut phu" type="button" data-huy>${esc(nutPhu)}</button>` : ''}${nutChinh ? `<button class="nut chinh" type="submit">${esc(nutChinh)}</button>` : ''}</div></form>`;
+    document.body.appendChild(dlg);
+    const form = dlg.querySelector('form');
+    let kq = null;
+    const dong = v => { kq = v; dlg.close(); };
+    dlg.addEventListener('close', () => { dlg.remove(); res(kq); });
+    dlg.querySelector('[data-huy]')?.addEventListener('click', () => dong(null));
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const nut = form.querySelector('[type=submit]'), loi = form.querySelector('[data-loi]');
+      if (nut) nut.disabled = true;
+      loi.textContent = '';
+      try {
+        const v = xuLy ? await xuLy(form) : true;
+        if (typeof v === 'string') { loi.textContent = v; if (nut) nut.disabled = false; return; }
+        dong(v === undefined ? true : v);
+      } catch (err) { console.error(err); loi.textContent = 'Có lỗi: ' + (err.message || err); if (nut) nut.disabled = false; }
+    });
+    dlg.showModal();
+    if (sauKhiMo) sauKhiMo(form, dong);
+  });
+}
+const oChon = (ds, gt, rong = '') => (rong ? `<option value="">${esc(rong)}</option>` : '') + ds.map(x => Array.isArray(x)
+  ? `<option value="${esc(x[0])}"${String(x[0]) === String(gt) ? ' selected' : ''}>${esc(x[1])}</option>`
+  : `<option${x === gt ? ' selected' : ''}>${esc(x)}</option>`).join('');
+
 /* ---------- Tab Cán bộ (quản trị) ---------- */
 function veCanBo() {
   if (!laQuanTri()) { $('vungCanBo').innerHTML = ''; return; }
-  let h = `<div class="the"><h2>Thêm cán bộ</h2>
-    <div class="luoi-form">
-      <div class="truong"><label for="cbStt">Số thứ tự</label><input id="cbStt" type="number" min="1" value="${(S.canBo.reduce((a, x) => Math.max(a, x.stt), 0) || 0) + 1}"></div>
-      <div class="truong rong-2"><label for="cbTen">Họ và tên</label><input id="cbTen" type="text" maxlength="100"></div>
-      <div class="truong rong-2"><label for="cbChucVu">Chức vụ</label><input id="cbChucVu" type="text" maxlength="150"></div>
-      <div class="truong"><button type="button" class="nut chinh" id="nutThemCB">Thêm cán bộ</button></div>
-    </div></div>
-    <div class="the"><h2>Danh sách cán bộ (${S.canBo.length} người)</h2>
-    <p class="mo-ta">Thứ tự trên bảng chấm công xếp theo số thứ tự. Cán bộ chuyển công tác hoặc nghỉ hưu thì bỏ dấu "Theo dõi": dữ liệu cũ vẫn giữ, từ tháng sau không hiện trên bảng nữa. Ô "Mức lãnh đạo" dành cho người có hệ số phụ cấp chức vụ từ 0,8 đến 1,2, được tính mức tiền phòng nghỉ của lãnh đạo.</p>
-    <div style="overflow-x:auto"><table class="bang"><thead><tr><th style="width:80px">STT</th><th>Họ và tên</th><th>Chức vụ</th><th style="width:90px" title="Hệ số phụ cấp chức vụ từ 0,8 đến 1,2">Mức lãnh đạo</th><th style="width:80px">Theo dõi</th><th style="width:150px"></th></tr></thead><tbody>`;
+  const namNay = S.nam, dsDau = S.dauKyNam || new Map();
+  const dangTheoDoi = S.canBo.filter(x => x.dang_lam_viec).length;
+  let h = `<div class="the"><div class="dong-dau"><div>
+      <h2>Danh sách cán bộ (${S.canBo.length} người, ${dangTheoDoi} đang theo dõi chấm công)</h2>
+      <p class="mo-ta">Danh sách tự xếp theo phòng, trong phòng xếp theo chức vụ. Bấm Sửa để chỉnh thông tin từng người. Nút Đồng bộ chép họ tên, phòng, chức vụ, ngày tuyển dụng từ phần mềm Hồ sơ CBCC (không chép thông tin lương). Cán bộ chuyển công tác thì bỏ dấu "Theo dõi": dữ liệu cũ vẫn giữ.</p>
+    </div><div class="hang-nut" style="margin:0"><button type="button" class="nut phu" id="nutDongBo">Đồng bộ từ Hồ sơ CBCC</button><button type="button" class="nut chinh" id="nutThemCB">Thêm cán bộ</button></div></div></div>
+    <div class="the" style="padding:6px 8px"><div class="cuon-ngang"><table class="bang bang-cb"><thead><tr>
+      <th style="width:44px">TT</th><th>Họ và tên</th><th>Chức vụ</th><th>Ngày tuyển dụng</th><th class="so">Phép năm ${namNay}</th><th class="so">Mức lãnh đạo</th><th class="so">Theo dõi</th><th style="width:70px"></th></tr></thead><tbody>`;
+  let dvTruoc = null, tt = 0;
   S.canBo.forEach(cb => {
-    h += `<tr data-cb="${cb.id}" class="${cb.dang_lam_viec ? '' : 'ngung'}">
-      <td><input type="number" min="1" data-f="stt" value="${cb.stt}"></td>
-      <td><input type="text" data-f="ho_ten" value="${esc(cb.ho_ten)}"></td>
-      <td><input type="text" data-f="chuc_vu" value="${esc(cb.chuc_vu || '')}"></td>
-      <td class="so"><input type="checkbox" data-f="muc_lanh_dao" ${cb.muc_lanh_dao ? 'checked' : ''} aria-label="Mức lãnh đạo"></td>
-      <td class="so"><input type="checkbox" data-f="dang_lam_viec" ${cb.dang_lam_viec ? 'checked' : ''} aria-label="Theo dõi chấm công"></td>
-      <td><div class="hang-nut" style="margin:0"><button type="button" class="nut chinh nho" data-luu-cb disabled>Lưu</button><button type="button" class="nut xoa nho" data-xoa-cb>Xóa</button></div></td></tr>`;
+    if (cb.don_vi !== dvTruoc) { dvTruoc = cb.don_vi; h += `<tr class="nhom-phong"><td colspan="8">${esc(cb.don_vi || 'Chưa xếp phòng')} <span>${S.canBo.filter(x => x.don_vi === cb.don_vi).length} người</span></td></tr>`; }
+    const tc = tieuChuanPhep(cb, namNay, dsDau.get(cb.id));
+    h += `<tr class="${cb.dang_lam_viec ? '' : 'ngung'}"><td class="so">${++tt}</td>
+      <td><b>${esc(cb.ho_ten)}</b>${cb.ma_cbcc ? `<div class="chu-nho">Mã ${esc(cb.ma_cbcc)}</div>` : ''}</td>
+      <td>${esc(cb.chuc_vu || '')}</td>
+      <td>${cb.ngay_tuyen_dung ? ngayVN(cb.ngay_tuyen_dung) : '<span class="chu-nho">Chưa có</span>'}</td>
+      <td class="so" title="${esc(tc.ghi)}">${tc.so}</td>
+      <td class="so">${cb.muc_lanh_dao ? '✓' : ''}</td>
+      <td class="so">${cb.dang_lam_viec ? '✓' : '<span class="chu-nho">Ngừng</span>'}</td>
+      <td><button type="button" class="nut phu nho" data-sua-cb="${cb.id}">Sửa</button></td></tr>`;
   });
   h += '</tbody></table></div></div>';
   $('vungCanBo').innerHTML = h;
+  $('nutThemCB').addEventListener('click', () => suaCanBo(null));
+  $('nutDongBo').addEventListener('click', dongBoHoSo);
+  $('vungCanBo').querySelectorAll('[data-sua-cb]').forEach(b => b.addEventListener('click', () => suaCanBo(S.canBo.find(x => x.id === +b.dataset.suaCb))));
+}
 
-  $('nutThemCB').addEventListener('click', async () => {
-    const ten = $('cbTen').value.trim();
-    if (!ten) return thongBao('Nhập họ và tên.', true);
-    const {error} = await S.sb.from('cc_can_bo').insert({stt: +$('cbStt').value || 999, ho_ten: ten, chuc_vu: $('cbChucVu').value.trim() || null});
-    if (error) return thongBao('Không thêm được: ' + error.message, true);
-    thongBao('Đã thêm ' + ten + '.');
-    await taiCanBo(); await taiThang(); S.tab = 'canbo'; veTab();
-  });
-  $('vungCanBo').querySelectorAll('tr[data-cb]').forEach(tr => {
-    const nut = tr.querySelector('[data-luu-cb]');
-    tr.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { nut.disabled = false; tr.classList.add('da-sua'); }));
-    nut.addEventListener('click', async () => {
-      const g = {};
-      tr.querySelectorAll('[data-f]').forEach(i => g[i.dataset.f] = i.type === 'checkbox' ? i.checked : (i.type === 'number' ? +i.value || 999 : i.value.trim()));
-      if (!g.ho_ten) return thongBao('Họ và tên không được để trống.', true);
-      const {error} = await S.sb.from('cc_can_bo').update(g).eq('id', +tr.dataset.cb);
-      if (error) return thongBao('Không lưu được: ' + error.message, true);
-      thongBao('Đã lưu.');
-      await taiCanBo(); await taiThang(); S.tab = 'canbo'; veTab();
-    });
-    tr.querySelector('[data-xoa-cb]').addEventListener('click', async () => {
-      const cb = S.canBo.find(x => x.id === +tr.dataset.cb);
-      if (!confirm(`Xóa hẳn ${cb.ho_ten}? Toàn bộ dữ liệu chấm công của người này (mọi tháng) cũng bị xóa.\n\nNếu cán bộ chỉ chuyển công tác, hãy bỏ dấu "Theo dõi" thay vì xóa.`)) return;
-      const {error} = await S.sb.from('cc_can_bo').delete().eq('id', cb.id);
+async function suaCanBo(cb) {
+  const moi = !cb;
+  cb = cb || { don_vi: 'Văn phòng Ban', chuc_vu: 'Chuyên viên', dang_lam_viec: true };
+  const kq = await moHop({
+    tieuDe: moi ? 'Thêm cán bộ' : `Sửa thông tin: ${cb.ho_ten}`, rong: true, nutChinh: moi ? 'Thêm cán bộ' : 'Lưu thay đổi',
+    moTa: 'Lưu xong, danh sách và bảng chấm công tự xếp lại theo phòng và chức vụ.',
+    noiDung: `<div class="luoi-form hai">
+      <div class="truong"><label>Họ và tên *</label><input name="ho_ten" value="${esc(cb.ho_ten || '')}" maxlength="100"></div>
+      <div class="truong"><label>Mã CBCC (trùng mã bên Hồ sơ CBCC)</label><input name="ma_cbcc" value="${esc(cb.ma_cbcc || '')}" maxlength="20"></div>
+      <div class="truong"><label>Phòng, đơn vị</label><select name="don_vi">${oChon(DS_DON_VI, cb.don_vi)}</select></div>
+      <div class="truong"><label>Chức vụ</label><input name="chuc_vu" list="dsChucVu" value="${esc(cb.chuc_vu || '')}" maxlength="150"><datalist id="dsChucVu">${DS_CHUC_VU.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+      <div class="truong"><label>Ngày tuyển dụng (tính thâm niên phép năm)</label><input name="ngay_tuyen_dung" type="date" value="${esc(cb.ngay_tuyen_dung || '')}"></div>
+      <div class="truong"><label>Thứ tự trong phòng (khi cùng chức vụ)</label><input name="stt" type="number" min="1" value="${cb.stt && cb.stt < 999 ? cb.stt : ''}" placeholder="Để trống: xếp theo tên"></div>
+      <div class="truong o-tich"><label><input type="checkbox" name="muc_lanh_dao"${cb.muc_lanh_dao ? ' checked' : ''}> Mức lãnh đạo (hệ số phụ cấp chức vụ từ 0,8 đến 1,2)</label></div>
+      <div class="truong o-tich"><label><input type="checkbox" name="dang_lam_viec"${cb.dang_lam_viec ? ' checked' : ''}> Theo dõi chấm công</label></div>
+    </div>${moi ? '' : '<div class="hang-nut" style="margin-top:4px"><button type="button" class="nut xoa nho" data-xoa>Xóa hẳn cán bộ này</button></div>'}`,
+    sauKhiMo: (form, dong) => form.querySelector('[data-xoa]')?.addEventListener('click', async () => {
+      if (!confirm(`Xóa hẳn ${cb.ho_ten}? Toàn bộ dữ liệu chấm công, đơn nghỉ, công tác phí của người này (mọi tháng) cũng bị xóa.\n\nNếu cán bộ chỉ chuyển công tác, hãy bỏ dấu "Theo dõi chấm công" thay vì xóa.`)) return;
+      const { error } = await S.sb.from('cc_can_bo').delete().eq('id', cb.id);
       if (error) return thongBao('Không xóa được: ' + error.message, true);
-      thongBao('Đã xóa.');
-      await taiCanBo(); await taiThang(); S.tab = 'canbo'; veTab();
-    });
+      dong('xoa');
+    }),
+    xuLy: async f => {
+      const g = n => f.elements[n].value.trim();
+      if (!g('ho_ten')) return 'Nhập họ và tên.';
+      const du = { ho_ten: g('ho_ten').replace(/\s+/g, ' '), ma_cbcc: g('ma_cbcc').toUpperCase() || null, don_vi: g('don_vi') || null,
+        chuc_vu: g('chuc_vu') || null, ngay_tuyen_dung: g('ngay_tuyen_dung') || null, stt: +g('stt') || 999,
+        muc_lanh_dao: f.elements.muc_lanh_dao.checked, dang_lam_viec: f.elements.dang_lam_viec.checked };
+      const { error } = moi ? await S.sb.from('cc_can_bo').insert(du) : await S.sb.from('cc_can_bo').update(du).eq('id', cb.id);
+      if (error) return /duplicate|unique/i.test(error.message) ? 'Mã CBCC này đã gán cho người khác.' : 'Không lưu được: ' + error.message;
+      return true;
+    },
   });
+  if (kq) { thongBao(kq === 'xoa' ? 'Đã xóa.' : 'Đã lưu.'); await taiCanBo(); await taiThang(); }
+}
+
+/* ---------- Đồng bộ từ phần mềm Hồ sơ CBCC ---------- */
+const HOSO_URL = 'https://qqzsdxhqrdfvxnlurnyb.supabase.co';
+const HOSO_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxenNkeGhxcmRmdnhubHVybnliIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU2MjY0NjAsImV4cCI6MjA5MTIwMjQ2MH0.H62F5zYEZ5l47fS4IdAE2JdRdI7inXQqWG0nvXhn2P8';
+
+async function dongBoHoSo() {
+  const dl = await moHop({
+    tieuDe: 'Đồng bộ từ Hồ sơ CBCC', nutChinh: 'Đăng nhập và đọc dữ liệu',
+    moTa: 'Đăng nhập bằng tài khoản <b>Quản trị</b> của phần mềm Hồ sơ CBCC. Mật khẩu chỉ dùng cho lần đọc này, không lưu lại. Chỉ chép họ tên, mã, phòng, chức vụ, ngày tuyển dụng và đánh dấu mức lãnh đạo; không chép thông tin lương.',
+    noiDung: `<div class="truong"><label>Mã cán bộ</label><input name="ma" autocomplete="off" autocapitalize="characters"></div>
+      <div class="truong"><label>Mật khẩu</label><input name="mk" type="password" autocomplete="off"></div>`,
+    xuLy: async f => {
+      const ma = f.elements.ma.value.trim().toUpperCase(), mk = f.elements.mk.value;
+      if (!ma || !mk) return 'Nhập đủ mã cán bộ và mật khẩu.';
+      const hs = supabase.createClient(HOSO_URL, HOSO_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'cc-dong-bo-hoso' } });
+      const { data: email, error: e1 } = await hs.rpc('hs_tim_email', { p_ma: ma });
+      if (e1) return 'Không kết nối được phần mềm Hồ sơ: ' + e1.message;
+      if (!email) return 'Không tìm thấy mã cán bộ này bên phần mềm Hồ sơ.';
+      const { data: dn, error: e2 } = await hs.auth.signInWithPassword({ email, password: mk });
+      if (e2) return /invalid/i.test(e2.message) ? 'Sai mật khẩu.' : 'Không đăng nhập được: ' + e2.message;
+      try {
+        const { data: tk } = await hs.from('hs_tai_khoan').select('vai_tro, trang_thai').eq('user_id', dn.user.id);
+        if (!tk || !tk[0] || tk[0].vai_tro !== 'Admin' || tk[0].trang_thai !== 'Hoạt động')
+          return 'Tài khoản này không phải Quản trị bên Hồ sơ CBCC nên chỉ đọc được hồ sơ của chính mình.';
+        const { data, error: e3 } = await hs.from('hs_ho_so').select('ma_cbcc, ho_ten, don_vi, chuc_vu, ngay_tuyen_dung, phu_cap_chuc_vu');
+        if (e3) return 'Không đọc được hồ sơ: ' + e3.message;
+        return { ds: data || [] };
+      } finally { await hs.auth.signOut(); }
+    },
+  });
+  if (!dl) return;
+  xemTruocDongBo(dl.ds);
+}
+
+function xemTruocDongBo(dsHs) {
+  const theoMa = new Map(S.canBo.filter(c => c.ma_cbcc).map(c => [c.ma_cbcc.toUpperCase(), c]));
+  const theoTen = new Map();
+  S.canBo.forEach(c => { const k = boDau(c.ho_ten); theoTen.set(k, theoTen.has(k) ? 'trung' : c); });
+  const daGhep = new Set(), sua = [], them = [];
+  const TRUONG = [['ho_ten', 'Họ tên'], ['ma_cbcc', 'Mã'], ['don_vi', 'Phòng'], ['chuc_vu', 'Chức vụ'], ['ngay_tuyen_dung', 'Ngày tuyển dụng'], ['muc_lanh_dao', 'Mức lãnh đạo']];
+  for (const h of dsHs) {
+    const moi = { ho_ten: String(h.ho_ten || '').trim().replace(/\s+/g, ' '), ma_cbcc: h.ma_cbcc ? String(h.ma_cbcc).toUpperCase() : null,
+      don_vi: h.don_vi || null, chuc_vu: h.chuc_vu || null, ngay_tuyen_dung: h.ngay_tuyen_dung || null };
+    if (h.phu_cap_chuc_vu !== null && h.phu_cap_chuc_vu !== undefined) moi.muc_lanh_dao = Number(h.phu_cap_chuc_vu) >= 0.8;
+    let c = moi.ma_cbcc && theoMa.get(moi.ma_cbcc);
+    if (!c) { const t = theoTen.get(boDau(moi.ho_ten)); if (t && t !== 'trung' && !daGhep.has(t.id) && !(t.ma_cbcc && t.ma_cbcc.toUpperCase() !== moi.ma_cbcc)) c = t; }
+    if (!c) { them.push(moi); continue; }
+    daGhep.add(c.id);
+    const khac = TRUONG.filter(([k]) => k in moi && moi[k] !== null && String(moi[k] ?? '') !== String(c[k] ?? ''));
+    if (khac.length || !c.dang_lam_viec) sua.push({ c, moi, khac, batLai: !c.dang_lam_viec });
+  }
+  const bo = S.canBo.filter(c => c.dang_lam_viec && !daGhep.has(c.id));
+  const gt = (k, v) => k === 'muc_lanh_dao' ? (v ? 'Có' : 'Không') : k === 'ngay_tuyen_dung' ? ngayVN(v) : (v ?? '');
+  const bangSua = sua.length ? `<table class="bang"><thead><tr><th></th><th>Cán bộ</th><th>Thay đổi</th></tr></thead><tbody>${sua.map((s, i) => `<tr>
+      <td><input type="checkbox" data-sua="${i}" checked></td><td><b>${esc(s.c.ho_ten)}</b></td>
+      <td>${s.khac.map(([k, n]) => `${n}: <s class="chu-nho">${esc(gt(k, s.c[k]) || '(trống)')}</s> → <b>${esc(gt(k, s.moi[k]))}</b>`).join('<br>')}${s.batLai ? '<br>Theo dõi chấm công trở lại' : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="chu-nho">Không có thông tin nào khác nhau.</p>';
+  const bangThem = them.length ? `<table class="bang"><tbody>${them.map((m, i) => `<tr><td><input type="checkbox" data-them="${i}" checked></td><td><b>${esc(m.ho_ten)}</b> <span class="chu-nho">${esc(m.ma_cbcc || '')}</span></td><td>${esc(m.chuc_vu || '')}</td><td>${esc(m.don_vi || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="chu-nho">Không có ai.</p>';
+  const bangBo = bo.length ? `<table class="bang"><tbody>${bo.map((c, i) => `<tr><td><input type="checkbox" data-bo="${i}" checked></td><td><b>${esc(c.ho_ten)}</b></td><td>${esc(c.chuc_vu || '')}</td><td>${esc(c.don_vi || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="chu-nho">Không có ai.</p>';
+  moHop({
+    tieuDe: 'Kết quả đối chiếu với Hồ sơ CBCC', rong: true, nutChinh: 'Áp dụng các mục đã chọn',
+    moTa: `Đã đọc ${dsHs.length} hồ sơ. Ghép theo mã CBCC, chưa có mã thì ghép theo họ tên. Bỏ dấu những dòng không muốn thay đổi.`,
+    noiDung: `<h4 class="tieu-de-nho">Cập nhật thông tin (${sua.length})</h4><div class="cuon-doc">${bangSua}</div>
+      <h4 class="tieu-de-nho">Có bên Hồ sơ, chưa có trong chấm công: thêm mới (${them.length})</h4><div class="cuon-doc">${bangThem}</div>
+      <h4 class="tieu-de-nho">Không còn trong Hồ sơ (thường là đã chuyển công tác): ngừng theo dõi chấm công (${bo.length})</h4><div class="cuon-doc">${bangBo}</div>
+      <p class="chu-nho">Ngừng theo dõi không xóa dữ liệu cũ; muốn theo dõi lại thì bấm Sửa và tích "Theo dõi chấm công".</p>`,
+    xuLy: async f => {
+      const chon = a => [...f.querySelectorAll(`[data-${a}]`)].filter(x => x.checked).map(x => +x.dataset[a]);
+      const viec = [];
+      chon('sua').forEach(i => { const s = sua[i]; const du = Object.fromEntries(s.khac.map(([k]) => [k, s.moi[k]])); du.dang_lam_viec = true; viec.push(() => S.sb.from('cc_can_bo').update(du).eq('id', s.c.id)); });
+      const dsThem = chon('them').map(i => ({ ...them[i], muc_lanh_dao: !!them[i].muc_lanh_dao, dang_lam_viec: true, stt: 999 }));
+      if (dsThem.length) viec.push(() => S.sb.from('cc_can_bo').insert(dsThem));
+      const idBo = chon('bo').map(i => bo[i].id);
+      if (idBo.length) viec.push(() => S.sb.from('cc_can_bo').update({ dang_lam_viec: false }).in('id', idBo));
+      for (const v of viec) { const { error } = await v(); if (error) return 'Có lỗi khi lưu: ' + error.message; }
+      return viec.length;
+    },
+  }).then(async n => { if (n !== null) { thongBao(n ? 'Đã đồng bộ xong.' : 'Không có gì thay đổi.'); await taiCanBo(); await taiThang(); } });
 }
 
 /* ---------- Tab Cài đặt (quản trị) ---------- */
@@ -1925,6 +2937,7 @@ const TRUONG_CAI_DAT = [
   ['nguoi_cham_cong', 'Người chấm công'], ['ten_phu_trach', 'Phụ trách bộ phận (bảng chấm công ngày)'],
   ['ten_xac_nhan', 'Xác nhận của bộ phận có người làm thêm'], ['ten_thu_truong', 'Thủ trưởng đơn vị'],
   ['nguoi_lap_bieu', 'Người lập biểu (bảng kê công tác phí)'], ['ke_toan_truong', 'Kế toán trưởng (bảng kê công tác phí)'],
+  ['nam_bat_dau_phep', 'Năm bắt đầu theo dõi phép năm'],
 ];
 async function veCaiDat() {
   if (!laQuanTri()) { $('vungCaiDat').innerHTML = ''; return; }
