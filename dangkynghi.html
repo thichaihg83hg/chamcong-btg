@@ -36,6 +36,14 @@ main{max-width:760px;margin:0 auto;padding:22px 16px 40px}
 .o input,.o select,.o textarea{border:1px solid var(--ke-dam);border-radius:8px;padding:10px 12px;background:#fff;width:100%;min-height:44px}
 .o textarea{resize:vertical;min-height:62px}
 .o input:focus,.o select:focus,.o textarea:focus{border-color:var(--navy);outline:none;box-shadow:0 0 0 3px rgba(13,27,42,.1)}
+.to{position:relative}
+.to-ds{list-style:none;margin:4px 0 0;padding:4px;position:absolute;left:0;right:0;top:100%;z-index:20;background:#fff;border:1px solid var(--ke-dam);border-radius:10px;max-height:280px;overflow:auto;box-shadow:0 8px 24px rgba(13,27,42,.14)}
+.to-ds .nhom{font-size:11.5px;font-weight:700;color:var(--mo);letter-spacing:.02em;padding:8px 10px 2px;text-transform:uppercase}
+.to-ds li{padding:9px 10px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;gap:1px}
+.to-ds li b{font-size:14px;font-weight:600}
+.to-ds li span{font-size:12.5px;color:var(--mo)}
+.to-ds li:hover,.to-ds li.sang{background:var(--vang-nhat)}
+.to-ds .trong{padding:10px;color:var(--mo);font-size:13.5px}
 .loai{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .loai label{position:relative;cursor:pointer}
 .loai input{position:absolute;opacity:0;pointer-events:none}
@@ -428,7 +436,12 @@ function veForm() {
   $('goc').innerHTML = `
   <form id="f" novalidate>
     <section class="the"><h2><span class="so">1</span>Người xin nghỉ</h2>
-      <div class="o"><label for="cb">Họ và tên</label><select id="cb" name="cb"><option value="">— Chọn tên của đồng chí —</option>${nhom.map(([dv, ds]) => `<optgroup label="${esc(dv)}">${ds.map(c => `<option value="${c.id}">${esc(c.ho_ten)} — ${esc(c.chuc_vu || '')}</option>`).join('')}</optgroup>`).join('')}</select></div>
+      <div class="o to" id="oCb">
+        <label for="cbTim">Họ và tên</label>
+        <input id="cbTim" autocomplete="off" placeholder="Gõ tên để tìm…" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cbDs">
+        <input type="hidden" id="cb" name="cb" value="">
+        <ul class="to-ds" id="cbDs" role="listbox" hidden></ul>
+      </div>
       <div id="ttPhep"></div>
     </section>
     <section class="the" id="phan2" hidden><h2><span class="so">2</span>Nội dung đơn</h2>
@@ -478,7 +491,51 @@ function veForm() {
     await napCuaToi();
     tinh();
   };
-  el('cb').addEventListener('change', chonCb);
+  /* Ô gõ tên tìm cán bộ (thay cho sổ danh sách dài) */
+  const dsHienThiCb = c => `${c.ho_ten} — ${c.chuc_vu || ''}`.replace(/ — $/, '');
+  let dsLocHienTai = [], viTriSang = -1;
+  function locCb(tu) {
+    const t = boDau(tu);
+    return !t ? S.canBo : S.canBo.filter(c => boDau(c.ho_ten).includes(t) || boDau(c.chuc_vu || '').includes(t));
+  }
+  function veDsCb(tu) {
+    dsLocHienTai = locCb(tu); viTriSang = -1;
+    const dsEl = el('cbDs');
+    if (!dsLocHienTai.length) { dsEl.innerHTML = '<li class="trong">Không tìm thấy tên nào khớp.</li>'; }
+    else {
+      let dvTruoc = null, html = '';
+      dsLocHienTai.forEach((c, i) => {
+        if (c.don_vi !== dvTruoc) { html += `<li class="nhom" role="presentation">${esc(c.don_vi || 'Khác')}</li>`; dvTruoc = c.don_vi; }
+        html += `<li role="option" data-i="${i}"><b>${esc(c.ho_ten)}</b><span>${esc(c.chuc_vu || '')}</span></li>`;
+      });
+      dsEl.innerHTML = html;
+      dsEl.querySelectorAll('li[data-i]').forEach(li => li.addEventListener('mousedown', e => { e.preventDefault(); chonCbTheoId(dsLocHienTai[+li.dataset.i].id); }));
+    }
+    dsEl.hidden = false; el('cbTim').setAttribute('aria-expanded', 'true');
+  }
+  function dongDsCb() { el('cbDs').hidden = true; el('cbTim').setAttribute('aria-expanded', 'false'); }
+  function chonCbTheoId(id) {
+    const c = S.canBo.find(x => x.id === id);
+    el('cb').value = id ? String(id) : '';
+    el('cbTim').value = c ? dsHienThiCb(c) : '';
+    dongDsCb();
+    chonCb();
+  }
+  el('cbTim').addEventListener('focus', () => veDsCb(el('cb').value ? '' : el('cbTim').value));
+  el('cbTim').addEventListener('input', () => { el('cb').value = ''; veDsCb(el('cbTim').value); });
+  el('cbTim').addEventListener('keydown', e => {
+    const dsEl = el('cbDs'), items = () => [...dsEl.querySelectorAll('li[data-i]')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (dsEl.hidden) { veDsCb(el('cbTim').value); return; }
+      const li = items(); if (!li.length) return;
+      viTriSang = e.key === 'ArrowDown' ? Math.min(viTriSang + 1, li.length - 1) : Math.max(viTriSang - 1, 0);
+      li.forEach(x => x.classList.remove('sang')); li[viTriSang].classList.add('sang'); li[viTriSang].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      if (!dsEl.hidden) { e.preventDefault(); const li = items(); if (viTriSang >= 0 && li[viTriSang]) chonCbTheoId(dsLocHienTai[+li[viTriSang].dataset.i].id); }
+    } else if (e.key === 'Escape') { dongDsCb(); }
+  });
+  document.addEventListener('click', e => { if (!$('oCb').contains(e.target)) dongDsCb(); });
   f.querySelectorAll('[name=loai]').forEach(r => r.addEventListener('change', doiLoai));
   el('vr').addEventListener('change', doiLoai);
   el('tu').addEventListener('change', () => { if (el('den').value < el('tu').value) el('den').value = el('tu').value; tinh(); });
@@ -488,7 +545,8 @@ function veForm() {
   f.addEventListener('submit', taoDon);
   doiLoai();
   const nhoCb = nho('dk_can_bo');
-  if (nhoCb && S.canBo.some(c => String(c.id) === nhoCb)) { el('cb').value = nhoCb; chonCb(); }
+  const cbNho = nhoCb && S.canBo.find(c => String(c.id) === nhoCb);
+  if (cbNho) chonCbTheoId(cbNho.id);
 
   function doiLoai() {
     const l = loai();
